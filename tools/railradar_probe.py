@@ -458,24 +458,185 @@ def extract_station_matches(payload) -> tuple[int, list[dict]]:
     return count, matches
 
 
-def do_request(url: str, api_key: str) -> tuple[int, object, object, bytes]:
-    """Single HTTPS GET to the pinned host with finite timeout and no retries.
+ALLOWED_METHODS = ("GET", "POST")
+MAX_BODY_BYTES = 4096
+
+# Allowlisted response keys (lowercased, underscores removed) kept by the
+# sanitizer. Everything else — including unknown provider fields — is
+# dropped so raw payloads are never retained.
+_SANITIZE_KEEP_KEYS = frozenset(
+    [
+        "code", "name", "city", "isactive", "haltcount",
+        "stationcode", "stationname",
+        "trainnumber", "trainname", "number",
+        "status", "islive", "trackingmode", "provenance", "source",
+        "sequence", "platform", "ishalt",
+        "scheduledarrival", "actualarrival", "scheduleddeparture",
+        "actualdeparture", "arrivalday", "departureday",
+        "delayminutes", "delayarrival", "delaydeparture", "speedkmh",
+        "date", "startdate", "lastupdatedat",
+        "origin", "destination", "departure", "arrival",
+        "durationminutes", "transferminutes", "transfers", "stops",
+        "count", "total", "success", "message",
+        "type", "category", "waitminutes", "risk",
+        "expecteddelayminutes", "delayknown", "reliability",
+    ]
+)
+_SANITIZE_DROP_SUBSTRINGS = ("key", "token", "secret", "auth", "password", "email", "phone")
+_SANITIZE_MAX_DEPTH = 10
+_SANITIZE_MAX_LIST_ITEMS = 60
+_SANITIZE_MAX_SCALARS = 800
+_SANITIZE_MAX_STRING = 160
+
+
+def _sanitize_key(key: str) -> str:
+    return str(key).lower().replace("_", "")
+
+
+def sanitize_payload(payload, _depth: int = 0, _seen: list | None = None):
+    """Keep only allowlisted scalar fields; drop everything else.
+
+    Returns a JSON-safe structure with no credentials, no raw provider
+    detail and bounded size. Unknown fields are dropped, never retained.
+    """
+    if _seen is None:
+        _seen = [0]
+    if isinstance(payload, dict):
+        if _depth >= _SANITIZE_MAX_DEPTH:
+            return {}
+        out: dict = {}
+        for key, value in payload.items():
+            norm = _sanitize_key(key)
+            if any(drop in norm for drop in _SANITIZE_DROP_SUBSTRINGS):
+                continue
+            if isinstance(value, (dict, list, tuple)):
+                # Always descend into containers so allowlisted fields
+                # nested under unknown envelope keys are still found;
+                # unknown scalar siblings are dropped below.
+                kept = sanitize_payload(value, _depth + 1, _seen)
+                if kept in ({}, []):
+                    continue
+                out[str(key)[:64]] = kept
+                continue
+            if norm not in _SANITIZE_KEEP_KEYS:
+                continue
+            if _seen[0] >= _SANITIZE_MAX_SCALARS:
+                break
+            kept = sanitize_payload(value, _depth + 1, _seen)
+            if kept is None:
+                continue
+            out[str(key)[:64]] = kept
+        return out
+    if isinstance(payload, (list, tuple)):
+        return [
+            item
+            for item in (
+                sanitize_payload(v, _depth + 1, _seen)
+                for v in payload[: _SANITIZE_MAX_LIST_ITEMS]
+            )
+            if item is not None
+        ]
+    if isinstance(payload, bool):
+        _seen[0] += 1
+        return payload
+    if isinstance(payload, (int, float)):
+        _seen[0] += 1
+        return payload
+    if isinstance(payload, str):
+        _seen[0] += 1
+        return payload[:_SANITIZE_MAX_STRING]
+    return None
+
+
+def _walk_values(payload, key_norm: str) -> list:
+    """Collect scalar values stored under an allowlist-normalized key."""
+    found: list = []
+    stack = [payload]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if _sanitize_key(key) == key_norm and isinstance(value, (str, int, float)):
+                    found.append(value)
+                elif isinstance(value, (dict, list)):
+                    stack.append(value)
+        elif isinstance(node, list):
+            stack.extend(node)
+    return found
+
+
+def _walk_train_numbers(payload) -> list[str]:
+    """Collect train numbers from `trainNumber` fields and `train.number` objects."""
+    numbers: list[str] = []
+    for value in _walk_values(payload, "trainnumber"):
+        text = str(value)
+        if text and text not in numbers:
+            numbers.append(text)
+    stack = [payload]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if _sanitize_key(key) == "train" and isinstance(value, dict):
+                    number = value.get("number", value.get("trainNumber", ""))
+                    text = str(number)
+                    if text and text not in numbers:
+                        numbers.append(text)
+                elif isinstance(value, (dict, list)):
+                    stack.append(value)
+        elif isinstance(node, list):
+            stack.extend(node)
+    return numbers
+
+
+def summarize_journey_plan(payload) -> tuple[int, list[str]]:
+    """Return (itinerary_count, leg_train_numbers) sanitized."""
+    itineraries: list = []
+    stack = [payload]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if _sanitize_key(key) in ("itineraries", "direct") and isinstance(value, list):
+                    itineraries.extend(v for v in value if isinstance(v, dict))
+                elif isinstance(value, (dict, list)):
+                    stack.append(value)
+        elif isinstance(node, list):
+            stack.extend(v for v in node if isinstance(v, (dict, list)))
+    trains: list[str] = []
+    for itinerary in itineraries[:10]:
+        for number in _walk_values(itinerary, "trainnumber")[:4]:
+            text = str(number)
+            if text and text not in trains:
+                trains.append(text)
+    return len(itineraries), trains[:10]
+
+
+def do_request(
+    url: str, api_key: str, method: str = "GET", body: dict | None = None
+) -> tuple[int, object, object, bytes]:
+    """Single HTTPS request to the pinned host with finite timeout, no retries.
 
     The URL is re-validated here so the Bearer key is attached only to
     https://api.railradar.in. Returns (status, headers, parsed_json_or_None,
     raw_bytes_for_parsing_only). Callers must not persist raw bytes.
     Transport errors propagate so the caller can finalize the reservation.
     """
+    if method not in ALLOWED_METHODS:
+        _fail_closed(f"request method {method} is not permitted")
     validate_request_url(url)
-    request = urllib.request.Request(
-        url,
-        method="GET",
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Accept": "application/json",
-            "User-Agent": "crossover-phase1-probe/1.0",
-        },
-    )
+    data = None
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Accept": "application/json",
+        "User-Agent": "crossover-phase1-probe/1.0",
+    }
+    if body is not None:
+        data = json.dumps(body).encode("utf-8")
+        if len(data) > MAX_BODY_BYTES:
+            _fail_closed("request body exceeds the probe size cap")
+        headers["Content-Type"] = "application/json"
+    request = urllib.request.Request(url, data=data, method=method, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
             status = int(response.status)
@@ -564,6 +725,105 @@ def run_station_search(query: str, limit: int, purpose: str, evidence_out: str =
     return 0 if ok else 1
 
 
+def run_live_probe(
+    method: str,
+    endpoint: str,
+    body: dict | None,
+    purpose: str,
+    evidence_out: str = "",
+    kind: str = "generic",
+) -> int:
+    """One hardened live probe of any /v1/ endpoint (single request, no retry).
+
+    Shares the station-search safety contract: pinned host, exclusive lock
+    across reservation/request/finalization, atomic crash-safe ledger and
+    sanitized allowlisted evidence only. `kind` selects the notes profile:
+    `stations`, `journey`, `train` or `generic`.
+    """
+    api_key = get_api_key()
+    if method not in ALLOWED_METHODS:
+        _fail_closed(f"request method {method} is not permitted")
+    url = resolve_base_url() + endpoint
+    validate_request_url(url)
+    ledger = ledger_path()
+
+    with hold_ledger_lock(ledger):
+        attempt, reserved_at = _reserve_under_lock(ledger, endpoint, purpose)
+        try:
+            status, headers, payload, _raw = do_request(url, api_key, method, body)
+        except SystemExit:
+            raise
+        except Exception as exc:
+            err = redact(f"{type(exc).__name__}: {exc}", api_key)
+            _finalize_under_lock(
+                ledger, attempt, "REQUEST_FAILED", "", {}, False, f"transport error {err}"[:500]
+            )
+            print(redact(f"attempt={attempt} status=REQUEST_FAILED notes=transport error {err}", api_key))
+            return 1
+        quota = extract_quota(headers)
+        trace_id = extract_trace_id(payload) if isinstance(payload, dict) else ""
+        ok = 200 <= status < 300
+        notes = ""
+        extra: dict = {}
+        if ok:
+            if kind == "stations":
+                count, matches = extract_station_matches(payload)
+                codes = ",".join(m["code"] for m in matches if m["code"]) or "none"
+                notes = f"stations count={count} codes={codes}"
+                extra = {"station_count": count, "station_matches": matches}
+            elif kind == "journey":
+                count, trains = summarize_journey_plan(payload)
+                notes = f"itineraries={count} trains={','.join(trains) or 'none'}"
+                extra = {"itinerary_count": count, "leg_trains": trains}
+            elif kind == "train":
+                numbers = _walk_train_numbers(payload)[:6]
+                statuses = [str(v) for v in _walk_values(payload, "status")[:2]]
+                delays = [str(v) for v in _walk_values(payload, "delayminutes")[:2]]
+                notes = (
+                    f"trains={','.join(numbers) or 'none'} "
+                    f"status={','.join(statuses) or 'none'} "
+                    f"delay={','.join(delays) or 'none'}"
+                )
+                extra = {"train_numbers": numbers, "statuses": statuses, "delays": delays}
+            else:
+                count = len(payload.get("data", [])) if isinstance(payload, dict) else -1
+                notes = f"status={status} data_len={count}"
+        else:
+            code = extract_error_code(payload) if isinstance(payload, dict) else ""
+            notes = f"error status={status} code={code or 'unknown'}"
+        notes = redact(notes, api_key)
+        _finalize_under_lock(
+            ledger, attempt, str(status), redact(trace_id, api_key), quota, ok, notes
+        )
+
+    sanitized = {
+        "attempt": attempt,
+        "timestamp_utc": reserved_at,
+        "endpoint": endpoint,
+        "purpose": purpose,
+        "http_status": status,
+        "trace_id": redact(trace_id, api_key),
+        "quota": quota,
+        "kind": kind,
+        "succeeded": ok,
+        "sanitized": sanitize_payload(payload),
+    }
+    sanitized.update(extra)
+    if evidence_out:
+        with open(evidence_out, "w", encoding="utf-8") as fh:
+            json.dump(sanitized, fh, indent=2, ensure_ascii=False)
+            fh.write("\n")
+    summary = (
+        f"attempt={attempt} status={status} "
+        f"trace={redact(trace_id, api_key) or 'none'} "
+        f"month={quota.get('limit_month', '')}/{quota.get('remaining_month', '')} "
+        f"min={quota.get('limit_min', '')}/{quota.get('remaining_min', '')} "
+        f"notes={notes}"
+    )
+    print(redact(summary, api_key))
+    return 0 if ok else 1
+
+
 def main(argv: list[str]) -> int:
     import argparse
 
@@ -572,7 +832,31 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--limit", type=int, default=5, help="station search limit (1-50)")
     parser.add_argument("--purpose", default="Phase1-Probe001 station code resolution Katpadi")
     parser.add_argument("--evidence-out", default="", help="optional sanitized JSON evidence path")
+    parser.add_argument("--method", default="", help="generic probe method (GET/POST); empty selects station search")
+    parser.add_argument("--endpoint", default="", help="generic probe endpoint path under /v1/")
+    parser.add_argument("--body", default="", help="generic probe JSON body (POST only)")
+    parser.add_argument(
+        "--kind", default="generic", help="notes profile: stations, journey, train or generic"
+    )
     args = parser.parse_args(argv)
+    if args.method or args.endpoint:
+        if args.method not in ALLOWED_METHODS:
+            raise SystemExit("generic probe method must be GET or POST")
+        if not args.endpoint.startswith("/v1/"):
+            raise SystemExit("generic probe endpoint must stay under /v1/")
+        body = None
+        if args.body:
+            if args.method != "POST":
+                raise SystemExit("request body needs POST")
+            try:
+                body = json.loads(args.body)
+            except json.JSONDecodeError:
+                raise SystemExit("request body must be valid JSON")
+            if not isinstance(body, dict):
+                raise SystemExit("request body must be a JSON object")
+        if args.kind not in ("stations", "journey", "train", "generic"):
+            raise SystemExit("unknown notes kind")
+        return run_live_probe(args.method, args.endpoint, body, args.purpose, args.evidence_out, args.kind)
     if not 1 <= args.limit <= 50:
         raise SystemExit("limit must be 1-50")
     return run_station_search(args.q, args.limit, args.purpose, args.evidence_out)

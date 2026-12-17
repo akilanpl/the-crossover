@@ -1,2 +1,16 @@
 attempt,timestamp_utc,endpoint,purpose,http_status,trace_id,limit_month,remaining_month,limit_min,remaining_min,succeeded,notes
 1,2026-12-17T05:05:59Z,/v1/lookup/search/stations?q=Katpadi&limit=5,Phase1-Probe001 station code resolution Katpadi,200,5405290a-63ca-4946-8157-423f03f2012c,500,499,30,29,true,stations count=1 codes=KPD
+2,2026-12-17T05:19:38Z,/v1/lookup/search/stations?q=Jolarpettai&limit=5,Phase1-Probe002 hub code Jolarpettai,REQUEST_FAILED,,,,,,false,transport error URLError: <urlopen error timed out>
+3,2026-12-17T05:20:03Z,/v1/lookup/search/stations?q=Salem&limit=5,Phase1-Probe003 hub code Salem,200,ced1b317-c478-4478-a631-ed7d0ad0ff51,500,498,30,29,true,"stations count=5 codes=SA,SRU,SXT,SJSM,SAMT"
+4,2026-12-17T05:20:08Z,/v1/lookup/search/stations?q=Erode&limit=5,Phase1-Probe004 hub code Erode,200,d1efc7a8-d326-40c5-9e99-59d0f10261c1,500,497,30,28,true,stations count=1 codes=ED
+5,2026-12-17T05:20:19Z,/v1/lookup/search/stations?q=Villupuram&limit=5,Phase1-Probe005 hub code Villupuram,200,74caa3f9-8dad-4633-b027-7c6e5cfb9cfa,500,496,30,27,true,stations count=1 codes=VM
+6,2026-12-17T05:20:25Z,/v1/lookup/search/stations?q=Chennai%20Central&limit=5,Phase1-Probe006 origin code Chennai Central,200,012b463e-b316-4e70-90b0-ef69fd33f059,500,495,30,26,true,"stations count=5 codes=MAS,MASS,MSB,MS,MSF"
+7,2026-12-17T05:20:30Z,/v1/lookup/search/stations?q=Bengaluru&limit=5,Phase1-Probe007 destination code Bengaluru,200,feee66db-3f22-4582-93f0-a13b6dc01153,500,494,30,25,true,"stations count=4 codes=SBC,BNC,SMVB,BNCE"
+8,2026-12-17T05:20:39Z,/v1/journeys/plan,Phase1-Probe008 journey plan MAS-KPD-SBC,200,ea4519d2-7f09-4d35-ab67-ae538d518fa1,500,493,30,24,true,itineraries=70 trains=16519
+9,2026-12-17T05:21:41Z,/v1/journeys/plan,Phase1-Probe009 journey plan MAS-KPD-SBC leg detail,REQUEST_FAILED,,,,,,false,transport error URLError: <urlopen error timed out>
+10,2026-12-17T05:22:06Z,/v1/trains/between/MAS/KPD,Phase1-Probe010 direct services MAS-KPD,200,b4e54174-2455-4001-9892-0ea7a310c67a,500,492,30,29,true,trains=none status=none delay=none
+11,2026-12-17T05:22:52Z,/v1/trains/between/KPD/SBC,Phase1-Probe011 direct services KPD-SBC,200,0de1c3d7-e351-44ac-9269-36c04881cb83,500,491,30,28,true,"trains=16220,16021,22817,22136,12027,20664 status=none delay=none"
+12,2026-12-17T05:23:07Z,/v1/trains/12243,Phase1-Probe012 schedule train 12243,200,c70c13da-5d17-4853-b247-96e0a179efd0,500,490,30,29,true,trains=12243 status=none delay=none
+13,2026-12-17T05:23:38Z,/v1/trains/12639,Phase1-Probe013 schedule train 12639,200,0c015084-7636-4a2a-9844-98b03566361b,500,489,30,28,true,trains=12639 status=none delay=none
+14,2026-12-17T05:23:53Z,/v1/trains/12243/live,Phase1-Probe014 live train 12243,200,c85f96bf-0ec6-42ce-a0ab-be6b5b3b5939,500,488,30,27,true,"trains=12243 status=running,upcoming delay=4,4"
+15,2026-12-17T05:24:00Z,/v1/trains/12639/live,Phase1-Probe015 live train 12639,200,a342c43a-275d-4ca2-9e82-f0cd7747de5b,500,487,30,29,true,"trains=12639 status=running,upcoming delay=19,19"

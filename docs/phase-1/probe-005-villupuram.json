@@ -1,0 +1,37 @@
+{
+  "attempt": 5,
+  "timestamp_utc": "2026-12-17T05:20:19Z",
+  "endpoint": "/v1/lookup/search/stations?q=Villupuram&limit=5",
+  "purpose": "Phase1-Probe005 hub code Villupuram",
+  "http_status": 200,
+  "trace_id": "74caa3f9-8dad-4633-b027-7c6e5cfb9cfa",
+  "quota": {
+    "limit_month": "500",
+    "remaining_month": "496",
+    "limit_min": "30",
+    "remaining_min": "27"
+  },
+  "kind": "stations",
+  "succeeded": true,
+  "sanitized": {
+    "success": true,
+    "data": [
+      {
+        "code": "VM",
+        "name": "Villupuram Jn",
+        "isActive": true,
+        "haltCount": 268
+      }
+    ],
+    "meta": {
+      "source": "database"
+    }
+  },
+  "station_count": 1,
+  "station_matches": [
+    {
+      "code": "VM",
+      "name": "Villupuram Jn"
+    }
+  ]
+}

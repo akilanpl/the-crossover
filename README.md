@@ -5,8 +5,8 @@ The CrossOver is an AWS-powered railway connection-risk prediction system. It mo
 ## Project status
 
 - **Phase 0 (specification):** frozen at baseline **v0.8**. The frozen specifications live under `docs/specification/` and `docs/adr/`.
-- **Phase 1 (data-source feasibility and corridor setup):** in progress. Evidence lands under `docs/phase-1/`.
-- No application code exists yet. Development is fixture-first and quota-aware: every behavior is reproducible from checked-in fixtures without live provider calls.
+- **Phase 1 (data-source feasibility and corridor setup):** fieldwork complete, pending independent acceptance. Evidence lands under `docs/phase-1/`.
+- No application domain code exists yet beyond the Phase 1 probe tooling (`tools/`, `tests/`). Development is fixture-first and quota-aware: every behavior is reproducible from checked-in fixtures without live provider calls.
 
 ## Repository layout
 
@@ -14,7 +14,8 @@ The CrossOver is an AWS-powered railway connection-risk prediction system. It mo
 - `docs/specification/` — frozen Phase 0 baseline: foundation and requirements, architecture, data contracts, alert policy, roadmap, and the 16-case acceptance catalogue.
 - `docs/adr/` — architecture decision records (shared train-run monitoring, probability ladder, provenance and provider terms, quota-aware polling).
 - `docs/reviews/` — sanitized Phase 0 review history and residual engineering tickets.
-- `docs/phase-1/` — provider research, capability matrix, corridor decision, quota ledger, and acceptance report.
+- `docs/phase-1/` — provider research, capability matrix, corridor decision, quota ledger, sanitized probe evidence, and acceptance report.
+- `tools/` — Phase 1 manual probe runner (pinned host, quota ledger, mocked tests in `tests/`).
 - `.env.example` — local development configuration template. Never commit a real `.env` file or credentials.
 
 ## Key design points

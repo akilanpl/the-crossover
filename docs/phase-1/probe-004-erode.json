@@ -1,0 +1,37 @@
+{
+  "attempt": 4,
+  "timestamp_utc": "2026-12-17T05:20:08Z",
+  "endpoint": "/v1/lookup/search/stations?q=Erode&limit=5",
+  "purpose": "Phase1-Probe004 hub code Erode",
+  "http_status": 200,
+  "trace_id": "d1efc7a8-d326-40c5-9e99-59d0f10261c1",
+  "quota": {
+    "limit_month": "500",
+    "remaining_month": "497",
+    "limit_min": "30",
+    "remaining_min": "28"
+  },
+  "kind": "stations",
+  "succeeded": true,
+  "sanitized": {
+    "success": true,
+    "data": [
+      {
+        "code": "ED",
+        "name": "Erode Jn",
+        "isActive": true,
+        "haltCount": 335
+      }
+    ],
+    "meta": {
+      "source": "database"
+    }
+  },
+  "station_count": 1,
+  "station_matches": [
+    {
+      "code": "ED",
+      "name": "Erode Jn"
+    }
+  ]
+}

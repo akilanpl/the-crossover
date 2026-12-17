@@ -1,0 +1,319 @@
+{
+  "attempt": 11,
+  "timestamp_utc": "2026-12-17T05:22:52Z",
+  "endpoint": "/v1/trains/between/KPD/SBC",
+  "purpose": "Phase1-Probe011 direct services KPD-SBC",
+  "http_status": 200,
+  "trace_id": "0de1c3d7-e351-44ac-9269-36c04881cb83",
+  "quota": {
+    "limit_month": "500",
+    "remaining_month": "491",
+    "limit_min": "30",
+    "remaining_min": "28"
+  },
+  "kind": "train",
+  "succeeded": true,
+  "sanitized": {
+    "success": true,
+    "data": {
+      "from": {
+        "code": "KPD",
+        "name": "Katpadi Jn"
+      },
+      "to": {
+        "code": "SBC",
+        "name": "KSR Bengaluru"
+      },
+      "trains": [
+        {
+          "train": {
+            "number": "12657",
+            "name": "KSR Bengaluru SF Mail",
+            "type": "Superfast Express",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "from": {
+            "code": "KPD",
+            "name": "Katpadi Jn",
+            "city": "Vellore",
+            "departure": "00:35",
+            "sequence": 42
+          },
+          "to": {
+            "code": "SBC",
+            "name": "KSR Bengaluru",
+            "city": "Bengaluru",
+            "arrival": "04:35",
+            "sequence": 78
+          }
+        },
+        {
+          "train": {
+            "number": "22682",
+            "name": "Mysuru Weekly SF Express",
+            "type": "Superfast Express",
+            "runDays": [
+              "thu"
+            ]
+          },
+          "from": {
+            "code": "KPD",
+            "name": "Katpadi Jn",
+            "city": "Vellore",
+            "departure": "01:25",
+            "sequence": 42
+          },
+          "to": {
+            "code": "SBC",
+            "name": "KSR Bengaluru",
+            "city": "Bengaluru",
+            "arrival": "05:15",
+            "sequence": 78
+          }
+        },
+        {
+          "train": {
+            "number": "20607",
+            "name": "Chennai Central - Mysuru Vande Bharat Express",
+            "type": "Vande Bharat Express",
+            "runDays": [
+              "mon",
+              "tue",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "from": {
+            "code": "KPD",
+            "name": "Katpadi Jn",
+            "city": "Vellore",
+            "departure": "07:15",
+            "sequence": 42
+          },
+          "to": {
+            "code": "SBC",
+            "name": "KSR Bengaluru",
+            "city": "Bengaluru",
+            "arrival": "10:00",
+            "sequence": 78
+          }
+        },
+        {
+          "train": {
+            "number": "12007",
+            "name": "Chennai Central - Mysuru Shatabdi Express",
+            "type": "Shatabdi Express",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "from": {
+            "code": "KPD",
+            "name": "Katpadi Jn",
+            "city": "Vellore",
+            "departure": "07:30",
+            "sequence": 42
+          },
+          "to": {
+            "code": "SBC",
+            "name": "KSR Bengaluru",
+            "city": "Bengaluru",
+            "arrival": "10:30",
+            "sequence": 78
+          }
+        },
+        {
+          "train": {
+            "number": "22625",
+            "name": "Chennai Central - KSR Bengaluru Double Decker Express",
+            "type": "Superfast Express",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "from": {
+            "code": "KPD",
+            "name": "Katpadi Jn",
+            "city": "Vellore",
+            "departure": "09:05",
+            "sequence": 42
+          },
+          "to": {
+            "code": "SBC",
+            "name": "KSR Bengaluru",
+            "city": "Bengaluru",
+            "arrival": "13:10",
+            "sequence": 78
+          }
+        },
+        {
+          "train": {
+            "number": "12639",
+            "name": "Brindavan SF Express",
+            "type": "Superfast Express",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "from": {
+            "code": "KPD",
+            "name": "Katpadi Jn",
+            "city": "Vellore",
+            "departure": "09:35",
+            "sequence": 42
+          },
+          "to": {
+            "code": "SBC",
+            "name": "KSR Bengaluru",
+            "city": "Bengaluru",
+            "arrival": "14:00",
+            "sequence": 78
+          }
+        },
+        {
+          "train": {
+            "number": "15302",
+            "name": "KSR Bengaluru Weekly Express",
+            "type": "Mail/Express",
+            "runDays": [
+              "sat"
+            ]
+          },
+          "from": {
+            "code": "KPD",
+            "name": "Katpadi Jn",
+            "city": "Vellore",
+            "departure": "10:30",
+            "sequence": 332
+          },
+          "to": {
+            "code": "SBC",
+            "name": "KSR Bengaluru",
+            "city": "Bengaluru",
+            "arrival": "15:25",
+            "sequence": 368
+          }
+        },
+        {
+          "train": {
+            "number": "12577",
+            "name": "Bagmati Express",
+            "type": "Superfast Express",
+            "runDays": [
+              "tue"
+            ]
+          },
+          "from": {
+            "code": "KPD",
+            "name": "Katpadi Jn",
+            "city": "Vellore",
+            "departure": "12:20",
+            "sequence": 437
+          },
+          "to": {
+            "code": "SBC",
+            "name": "KSR Bengaluru",
+            "city": "Bengaluru",
+            "arrival": "16:55",
+            "sequence": 473
+          }
+        },
+        {
+          "train": {
+            "number": "06510",
+            "name": "KSR Bengaluru Special Fare Clone Special",
+            "type": "Train on Demand",
+            "runDays": [
+              "wed"
+            ]
+          },
+          "from": {
+            "code": "KPD",
+            "name": "Katpadi Jn",
+            "city": "Vellore",
+            "departure": "12:35",
+            "sequence": 377
+          },
+          "to": {
+            "code": "SBC",
+            "name": "KSR Bengaluru",
+            "city": "Bengaluru",
+            "arrival": "18:20",
+            "sequence": 413
+          }
+        },
+        {
+          "train": {
+            "number": "16551",
+            "name": "Ashokapuram SF Express",
+            "type": "Mail/Express",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "from": {
+            "code": "KPD",
+            "name": "Katpadi Jn",
+            "city": "Vellore",
+            "departure": "15:45",
+            "sequence": 42
+          },
+          "to": {
+            "code": "SBC",
+            "name": "KSR Bengaluru",
+            "city": "Bengaluru",
+            "arrival": "19:55",
+            "sequence": 78
+          }
+        }
+      ],
+      "count": 17
+    },
+    "meta": {
+      "source": "database"
+    }
+  },
+  "train_numbers": [
+    "16220",
+    "16021",
+    "22817",
+    "22136",
+    "12027",
+    "20664"
+  ],
+  "statuses": [],
+  "delays": []
+}

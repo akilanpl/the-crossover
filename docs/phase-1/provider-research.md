@@ -181,3 +181,14 @@ derived-delay retention for model features, (3) ML-training permission.
   data cannot come from this API's history.
 - `429` counting toward quota (while invisible in logs) makes client-side
   attempt counting mandatory — the spec's quota manager design is confirmed.
+
+## 8. Live verification notes (2026-12-17; 15/30 attempts, ceiling reached)
+
+- Station search returns `{code, name, ...}` arrays (Probes 001–007).
+- `trains/between/{from}/{to}` returns `trains[].{train.{number,name,type,runDays}, from.{departure,sequence}, to.{arrival,sequence}}` (Probes 010–011).
+- Journey planning is timetable-based (`meta.source: database`); legs carry `train.{number,name}`, `from.{departure,date}`, `to.{arrival,date}`, `durationMinutes`, and `transfers[].{station,waitMinutes,risk}` (Probe 008 + docs example).
+- Live route entries are flat per-stop objects with `stationCode`, ISO `scheduled/actualArrival/Departure` + day offsets, `delayArrival`/`delayDeparture`, `platform`, `provenance: observed` and per-stop `status` (Probes 014–015).
+- Top-level `delayMinutes` confirmed as current-location delay, distinct from transfer-station values.
+- No `exceptions` key appeared in either live payload; treat exception coverage as unverified.
+- Provider month counter decremented only on completed requests (499→487 over 13 successes); two transport failures cost no provider quota but count locally per spec.
+- Two requests timed out at the 15 s client timeout (Probes 002, 009) and were counted as failed attempts with no retry.

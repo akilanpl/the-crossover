@@ -495,5 +495,181 @@ class AtomicWriteTests(unittest.TestCase):
             self.assertEqual(rows[1]["http_status"], "RESERVED")
 
 
+class GenericProbeTests(unittest.TestCase):
+    def test_disallowed_method_rejected_before_network(self):
+        with patch.object(
+            probe.urllib.request, "urlopen", side_effect=AssertionError("network used")
+        ):
+            with self.assertRaises(SystemExit):
+                probe.do_request("https://api.railradar.in/v1/probe", "k", method="DELETE")
+
+    def test_post_sends_json_body_to_pinned_host(self):
+        captured = {}
+
+        class FakeResponse:
+            status = 200
+            headers = {}
+            def read(self):
+                return b'{"success":true,"data":[],"meta":{"traceId":"t"}}'
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+
+        def fake_urlopen(request, timeout=None):
+            captured["url"] = request.full_url
+            captured["method"] = request.get_method()
+            captured["content_type"] = request.get_header("Content-type")
+            captured["auth"] = request.get_header("Authorization")
+            captured["body"] = request.data
+            return FakeResponse()
+
+        with patch.object(probe.urllib.request, "urlopen", side_effect=fake_urlopen):
+            status, _, payload, _ = probe.do_request(
+                "https://api.railradar.in/v1/journeys/plan",
+                "rg_unit_test_key",
+                method="POST",
+                body={"stops": ["MAS", "KPD", "SBC"]},
+            )
+        self.assertEqual(status, 200)
+        self.assertEqual(captured["method"], "POST")
+        self.assertIn("application/json", captured["content_type"])
+        self.assertEqual(captured["auth"], "Bearer rg_unit_test_key")
+        self.assertEqual(json.loads(captured["body"]), {"stops": ["MAS", "KPD", "SBC"]})
+        self.assertTrue(payload["success"])
+
+    def test_sanitizer_drops_unknown_and_secret_fields(self):
+        payload = {
+            "success": True,
+            "data": [
+                {
+                    "stationCode": "KPD",
+                    "stationName": "Katpadi Jn",
+                    "rawBlob": {"nested": "drop-me"},
+                    "apiKey": "drop-me",
+                    "delayMinutes": 12,
+                    "platform": "2",
+                }
+            ],
+            "meta": {"traceId": "t", "source": "hybrid"},
+            "credentials": "drop-me",
+        }
+        clean = probe.sanitize_payload(payload)
+        blob = json.dumps(clean)
+        self.assertNotIn("drop-me", blob)
+        self.assertNotIn("rawBlob", blob)
+        self.assertNotIn("apiKey", blob)
+        self.assertIn("KPD", blob)
+        self.assertIn("hybrid", blob)
+
+    def test_sanitizer_keeps_itinerary_leg_detail(self):
+        payload = {
+            "data": {
+                "segments": [
+                    {
+                        "plan": {
+                            "itineraries": [
+                                {
+                                    "legs": [
+                                        {
+                                            "train": {"number": "12675", "name": "X Express"},
+                                            "from": {"code": "MAS", "departure": "06:00"},
+                                            "to": {"code": "KPD", "arrival": "08:00"},
+                                            "durationMinutes": 120,
+                                            "mysteryBlob": {"nested": "drop-me"},
+                                        }
+                                    ],
+                                    "transfers": [
+                                        {
+                                            "station": {"code": "KPD"},
+                                            "waitMinutes": 45,
+                                            "risk": "safe",
+                                        }
+                                    ],
+                                }
+                            ]
+                        }
+                    }
+                ]
+            }
+        }
+        clean = probe.sanitize_payload(payload)
+        blob = json.dumps(clean)
+        for keeper in ("12675", "06:00", "08:00", "45", "safe"):
+            self.assertIn(keeper, blob)
+        self.assertNotIn("drop-me", blob)
+        self.assertNotIn("mysteryBlob", blob)
+
+    def test_train_number_walker_reads_train_objects(self):
+        payload = {
+            "data": {
+                "trains": [
+                    {"train": {"number": "20607", "name": "Vande Bharat"}},
+                    {"train": {"number": "12675", "name": "Kovai"}},
+                ]
+            }
+        }
+        self.assertEqual(sorted(probe._walk_train_numbers(payload)), ["12675", "20607"])
+
+    def test_journey_summary_counts_itineraries_and_trains(self):
+        payload = {
+            "success": True,
+            "data": {
+                "segments": [
+                    {
+                        "itineraries": [
+                            {"legs": [{"trainNumber": "12675"}, {"trainNumber": "12639"}]},
+                            {"legs": [{"trainNumber": "12675"}, {"trainNumber": "22637"}]},
+                        ]
+                    }
+                ]
+            },
+        }
+        count, trains = probe.summarize_journey_plan(payload)
+        self.assertEqual(count, 2)
+        self.assertEqual(sorted(trains), ["12639", "12675", "22637"])
+
+    def test_run_live_probe_records_sanitized_evidence_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = os.path.join(tmp, "quota-ledger.csv")
+            evidence = os.path.join(tmp, "evidence.json")
+            payload = {
+                "success": True,
+                "data": [{"trainNumber": "12675", "secret": "drop-me"}],
+                "meta": {"traceId": "trace-j"},
+            }
+            headers = {
+                "X-RateLimit-Limit-Month": "500",
+                "X-RateLimit-Remaining-Month": "498",
+                "X-RateLimit-Limit-Min": "30",
+                "X-RateLimit-Remaining-Min": "29",
+            }
+
+            def fake_do_request(url, api_key, method="GET", body=None):
+                self.assertEqual(method, "POST")
+                self.assertIn("/v1/journeys/plan", url)
+                return 200, headers, payload, b"raw"
+
+            with patch.object(probe, "ledger_path", return_value=ledger):
+                with patch.object(probe, "do_request", side_effect=fake_do_request):
+                    with patch.dict(os.environ, {"RAILRADAR_API_KEY": "rg_unit_test_key"}):
+                        rc = probe.run_live_probe(
+                            "POST",
+                            "/v1/journeys/plan",
+                            {"stops": ["A", "B"]},
+                            "unit-test",
+                            evidence_out=evidence,
+                            kind="journey",
+                        )
+            self.assertEqual(rc, 0)
+            rows = probe.load_ledger_rows(ledger)
+            self.assertEqual(rows[0]["http_status"], "200")
+            self.assertEqual(rows[0]["remaining_month"], "498")
+            saved = json.load(open(evidence, encoding="utf-8"))
+            self.assertNotIn("drop-me", json.dumps(saved))
+            self.assertNotIn("rg_unit_test_key", json.dumps(saved))
+            self.assertEqual(saved["itinerary_count"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

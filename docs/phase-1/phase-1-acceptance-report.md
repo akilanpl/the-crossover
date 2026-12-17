@@ -1,61 +1,62 @@
-# Phase 1 — acceptance report (partial: first live probe, 1/30 spent)
+# Phase 1 — acceptance report (fieldwork complete, 15/30 spent; pending independent acceptance)
 
-Date: 2026-12-17. RailRadar requests consumed: **1 of 30**. `RAILRADAR_API_KEY`
-is available to Muse in the probe environment (value never printed, logged, or
-committed). Probe 001 (`GET /v1/lookup/search/stations?q=Katpadi&limit=5`)
-returned HTTP 200; Phase 1 remains OPEN.
+Date: 2026-12-17. RailRadar requests consumed: **15 of 30** (13 succeeded,
+2 transport timeouts counted per spec). `RAILRADAR_API_KEY` was available to
+Muse in the probe environment (value never printed, logged, or committed).
+The planned 15-attempt discovery ceiling is reached; the 15-request
+contingency is untouched. Phase 1 fieldwork is COMPLETE and ready for the
+independent verification run — this report does not self-certify acceptance.
 
 ## 1. Criterion results
 
 | Acceptance criterion | Result | Evidence |
 |---|---|---|
-| Public repo exists, baseline commit verified | MET | Repo `akilanpl/the-crossover` is PUBLIC; baseline commit `5e8fd5b` and Phase 1 commit `01793f8` exist locally and on `origin/main` (verified in sync, 0 ahead/behind); push path works from this checkout |
-| Corridor + transfer selected with evidence | NOT MET (blocked) | Candidates assessed structurally; selection requires live schedule data — see `corridor-decision.md` |
-| One real two-train connection identified | NOT MET (blocked) | Pending journey-plan/schedule probes |
-| Both train schedules verified | NOT MET (blocked) | Endpoint + schema documented; verification needs key |
-| Both live feeds tested where supported | NOT MET (blocked) | Live schema mapped from docs; field semantics need probes |
-| Train 1 transfer-arrival semantics understood | PARTIAL | Per-stop route entries identified as source; arrival-delay field name unverified |
-| Train 2 transfer-departure semantics understood | PARTIAL | Route entries + station board identified; `departedAt` fallback semantics documented, unverified live |
-| Platform + exception fields assessed | PARTIAL | Per-stop `platform`, `exceptions[]`, global exceptions endpoint documented; change signalling unverified |
-| Actual quota + reset recorded | PARTIAL | Probe 001 observed `X-RateLimit-Limit-Month: 500`, `Remaining-Month: 499`, `Limit-Min: 30`, `Remaining-Min: 29` (supports 500/30 over 100/10); billing-period reset date still to record from dashboard |
-| Permissions + retention limits documented | MET | Permission matrix in `provider-research.md` §6 from current ToS (16 Nov 2026) |
-| Provider field mapping complete | PARTIAL | Documentation-complete; station-search code resolution confirmed live (Katpadi → KPD); 9 of 10 capability-matrix confirmations still open |
-| Missing fields have fallback/UNAVAILABLE behavior | MET (spec) | v0.8 baseline already defines per-field fallbacks; probe results will bind them |
-| Phase 1 work committed and pushed | IN PROGRESS | This checkpoint (probe runner, mocked tests, ledger row 1, sanitized Probe 001 evidence, this report correction) to be committed and pushed to `main` |
-| Automated checks pass | MET (runner scope) | `tools/railradar_probe.py` syntax-clean; 6/6 mocked unit tests pass (no live quota in tests); secret scans clean; raw bodies never stored |
+| Public repo exists, baseline commit verified | MET | Repo `akilanpl/the-crossover` PUBLIC; `5e8fd5b`, `01793f8`, `34b168b`, `f361c49` on `origin/main`; this checkpoint to be committed and pushed |
+| Corridor + transfer selected with evidence | MET | MAS → KPD → SBC, transfer KPD — see `corridor-decision.md` §3 |
+| One real two-train connection identified | MET | 12243 → 12639 at KPD, 52-min scheduled buffer, planner returned 70 itineraries on the corridor (Probe 008) |
+| Both train schedules verified | MET | Probes 012–013: both routes serve KPD (seq 42, halt true) with platforms and day offsets |
+| Both live feeds tested where supported | MET | Probes 014–015: both `running`, real-time, ~1-min freshness, observed KPD actuals |
+| Train 1 transfer-arrival semantics understood | MET | 12243 KPD: sched arr 08:43, actual 08:56:42, `delayArrival` 14, `provenance: observed` |
+| Train 2 transfer-departure semantics understood | MET | 12639 KPD: sched dep 09:35, actual 09:52:08, `delayDeparture` 17, `provenance: observed`; station-board `departedAt` NOT probed |
+| Platform + exception fields assessed | PARTIAL | Per-stop `platform` confirmed on both trains (KPD platform 1 both); change signalling resolved as poll-diff; `exceptions` key absent from both live payloads — coverage UNVERIFIED |
+| Actual quota + reset recorded | PARTIAL | 500/month + 30/min observed on all 13 successes (499→487); reset date still missing (no dashboard access; never invented) |
+| Permissions + retention limits documented | MET | Default-deny maintained; no payloads archived, no training; questions in `provider-research.md` §6 stand |
+| Provider field mapping complete | MET (3 open edges) | Matrix rows LIVE-verified; OPEN: full status enum, `isLive=false` semantics, `authoritative` cost, exception schema, delay history, board, reset date |
+| Missing fields have fallback/UNAVAILABLE behavior | MET | `exceptions`, board, history marked UNAVAILABLE/UNVERIFIED with v0.8 fallbacks; no assumption promoted |
+| Phase 1 work committed and pushed | IN PROGRESS | This checkpoint (runner extensions, 34 mocked tests, probes 002–015, evidence, doc updates) to be committed and pushed to `main` |
+| Automated checks pass | MET | `tools/railradar_probe.py` syntax-clean; 34/34 mocked unit tests pass (no live quota in tests); secret scans clean; raw bodies never stored |
 
-## 2. Open risks
+## 2. Probe log (sanitized)
 
-1. **Key now available; budget guarded** — 1 of 30 spent; 29 remain. Runner enforces the cap, reserves before I/O, and uses no retries/polling.
-2. **Quota partially resolved** — headers confirm 500/month and 30/min; billing-period reset date still unverified.
-3. **Candidate corridors are direct-service routes** — transfer-hub reframing proposed, unvalidated; KPD code confirmed as a hub candidate anchor.
-4. **Retention/ML rights default-deny** — provider contact needed before any history or training design.
-5. **Undocumented schema surface** — status/provenance enums, arrival-delay field, platform-change signalling still need journey/live probes.
+| # | Endpoint / purpose | Result |
+|---|---|---|
+| 1 | Station search Katpadi | 200, KPD |
+| 2 | Station search Jolarpettai | TRANSPORT TIMEOUT (no retry) — code UNVERIFIED |
+| 3–5 | Station search Salem / Erode / Villupuram | 200, SA / ED / VM |
+| 6–7 | Station search Chennai Central / Bengaluru | 200, MAS / SBC |
+| 8 | Journey plan MAS–KPD–SBC | 200, 70 itineraries (leg detail stripped by early sanitizer) |
+| 9 | Journey plan re-request (leg detail) | TRANSPORT TIMEOUT (no retry) |
+| 10–11 | Trains between MAS–KPD / KPD–SBC | 200, dated options with times (pair selected here) |
+| 12–13 | Schedules 12243 / 12639 | 200, KPD seq 42 both; 12639 full route kept |
+| 14–15 | Live 12243 / 12639 | 200, running, delays 4 / 19, observed KPD actuals |
 
-## 3. Recommendation
+## 3. Selected demo connection
 
-**NO-GO for Phase 2 implementation; GO for continued keyed probing. Phase 1 stays
-OPEN.** Probe 001 confirms keyed access and the quota-header source of truth.
-Continue the ≤15-attempt corridor plan in `corridor-decision.md` within the
-remaining 29-request budget, then complete the capability matrix and re-run this
-gate. Open-Meteo stays deferred until core railway feeds verify. No journey
-planning, train schedule, or live-train calls were made in this checkpoint.
+Train 1 `12243` (Shatabdi, MAS→CBE) arrives KPD 08:43 sched / 08:56:42 actual;
+Train 2 `12639` (Brindavan, MAS→SBC) departs KPD 09:35 sched / 09:52:08 actual;
+service date 2026-12-17; scheduled buffer 52 min; same platform (1).
+Full rationale in `corridor-decision.md` §3; runner-up `12675 → 22625` on record.
 
-## 4. Probe 001 evidence (sanitized, no raw body retained)
+## 4. Open risks and Phase 2 needs
 
-- Endpoint: `GET /v1/lookup/search/stations?q=Katpadi&limit=5`; HTTP 200.
-- Trace ID: `5405290a-63ca-4946-8157-423f03f2012c`.
-- Quota headers: `X-RateLimit-Limit-Month: 500`, `X-RateLimit-Remaining-Month: 499`,
-  `X-RateLimit-Limit-Min: 30`, `X-RateLimit-Remaining-Min: 29`.
-- Station matches (sanitized): count 1 — `KPD` / `Katpadi Jn`.
-- Ledger: `docs/phase-1/quota-ledger.csv` attempt 1 (header now carries all four
-  quota columns plus trace ID). Sanitized record:
-  `docs/phase-1/probe-001-stations-katpadi.json`.
-- Runner: `tools/railradar_probe.py` (Bearer auth, 15s timeout, reserve-before-I/O,
-  no retries, credential redaction). Tests: `tests/test_probe_runner.py` (mocked).
+1. **Exception coverage unverified** — Phase 2 hard-fact handling needs the global exceptions endpoint or another corroboration source before relying on provider hard facts.
+2. **No permitted history** — delay-report endpoint untested and retention default-deny stands; Phase 2 needs a permitted historical source (provider grant or an approved alternative) for L1 profiles and any training.
+3. **Reset date unknown** — owner must read it from the account dashboard.
+4. **Jolarpettai, board, `authoritative`, `isLive=false`** — unverified edges documented in the matrix; none blocks the demo corridor.
+5. **Runner sanitizer evolved mid-run** — Probe 012 route evidence truncates before KPD; its KPD service rests on Probes 010 + 014. Caps are now raised for future use (no quota remains planned).
 
 ## 5. Blockers requiring owner input
 
 1. Record the billing-period reset date from the RailRadar dashboard.
-2. Optional: email contact@railradar.in on cache-retention window and ML-training
-   permission (default-deny stands until answered).
+2. Optional: email contact@railradar.in on cache-retention window, aggregated derived-delay retention and ML-training permission (default-deny stands until answered).
+3. Independent Phase 1 verification run (next prompt).

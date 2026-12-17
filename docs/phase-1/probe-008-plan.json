@@ -1,0 +1,113 @@
+{
+  "attempt": 8,
+  "timestamp_utc": "2026-12-17T05:20:39Z",
+  "endpoint": "/v1/journeys/plan",
+  "purpose": "Phase1-Probe008 journey plan MAS-KPD-SBC",
+  "http_status": 200,
+  "trace_id": "ea4519d2-7f09-4d35-ab67-ae538d518fa1",
+  "quota": {
+    "limit_month": "500",
+    "remaining_month": "493",
+    "limit_min": "30",
+    "remaining_min": "24"
+  },
+  "kind": "journey",
+  "succeeded": true,
+  "sanitized": {
+    "success": true,
+    "data": {
+      "segments": [
+        {
+          "date": "2026-12-17",
+          "plan": {
+            "from": {
+              "code": "MAS",
+              "name": "MGR Chennai Central"
+            },
+            "to": {
+              "code": "KPD",
+              "name": "Katpadi Jn"
+            },
+            "date": "2026-12-17",
+            "direct": [
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {}
+            ],
+            "itineraries": [
+              {},
+              {},
+              {},
+              {},
+              {}
+            ],
+            "count": 5,
+            "routes": [
+              {}
+            ]
+          }
+        },
+        {
+          "date": "2026-12-17",
+          "plan": {
+            "from": {
+              "code": "KPD",
+              "name": "Katpadi Jn"
+            },
+            "to": {
+              "code": "SBC",
+              "name": "KSR Bengaluru"
+            },
+            "date": "2026-12-17",
+            "direct": [
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {}
+            ],
+            "itineraries": [
+              {},
+              {}
+            ],
+            "count": 2,
+            "routes": [
+              {},
+              {},
+              {},
+              {},
+              {},
+              {}
+            ]
+          }
+        }
+      ],
+      "count": 2,
+      "summary": {
+        "stops": [
+          "MAS",
+          "KPD",
+          "SBC"
+        ]
+      }
+    },
+    "meta": {
+      "source": "database"
+    }
+  },
+  "itinerary_count": 70,
+  "leg_trains": [
+    "16519"
+  ]
+}

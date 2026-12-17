@@ -1,0 +1,77 @@
+{
+  "attempt": 3,
+  "timestamp_utc": "2026-12-17T05:20:03Z",
+  "endpoint": "/v1/lookup/search/stations?q=Salem&limit=5",
+  "purpose": "Phase1-Probe003 hub code Salem",
+  "http_status": 200,
+  "trace_id": "ced1b317-c478-4478-a631-ed7d0ad0ff51",
+  "quota": {
+    "limit_month": "500",
+    "remaining_month": "498",
+    "limit_min": "30",
+    "remaining_min": "29"
+  },
+  "kind": "stations",
+  "succeeded": true,
+  "sanitized": {
+    "success": true,
+    "data": [
+      {
+        "code": "SA",
+        "name": "Salem Jn",
+        "isActive": true,
+        "haltCount": 360
+      },
+      {
+        "code": "SRU",
+        "name": "Salempur Jn",
+        "isActive": true,
+        "haltCount": 44
+      },
+      {
+        "code": "SXT",
+        "name": "Salem Town",
+        "isActive": true,
+        "haltCount": 8
+      },
+      {
+        "code": "SJSM",
+        "name": "Salemgarhmasani",
+        "isActive": true,
+        "haltCount": 10
+      },
+      {
+        "code": "SAMT",
+        "name": "Salem Market",
+        "isActive": true,
+        "haltCount": 6
+      }
+    ],
+    "meta": {
+      "source": "database"
+    }
+  },
+  "station_count": 5,
+  "station_matches": [
+    {
+      "code": "SA",
+      "name": "Salem Jn"
+    },
+    {
+      "code": "SRU",
+      "name": "Salempur Jn"
+    },
+    {
+      "code": "SXT",
+      "name": "Salem Town"
+    },
+    {
+      "code": "SJSM",
+      "name": "Salemgarhmasani"
+    },
+    {
+      "code": "SAMT",
+      "name": "Salem Market"
+    }
+  ]
+}

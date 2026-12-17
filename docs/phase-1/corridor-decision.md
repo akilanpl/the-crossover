@@ -1,9 +1,10 @@
 # Phase 1 — corridor decision
 
-Status: PROVISIONAL — no API key available, so no schedule or live-feed
-evidence could be collected. No corridor, station, train, or service date is
-selected below. All codes are public-knowledge placeholders marked UNVERIFIED
-until confirmed via `GET /v1/lookup/search/stations`.
+Status: DECIDED on live evidence (15/30 probe attempts spent, ceiling reached).
+Corridor, transfer station, train pair and service date are selected below.
+All codes were confirmed via `GET /v1/lookup/search/stations`; Jolarpettai is
+the only hub left UNVERIFIED (its lookup failed on a transport timeout and the
+no-retry rule barred a repeat).
 
 ## 1. Candidate comparison (structural, pre-evidence)
 
@@ -39,16 +40,47 @@ present; connection operationally interesting (tight but legal buffer).
 
 ## 3. Decision
 
-**No corridor selected. Decision PENDING KEY.** Selecting a train pair from
-documentation examples or public timetables alone would violate the
-evidence-backed selection rule, so this document deliberately names no trains
-and no service date. The probe plan above (≤15 attempts) fits inside the
-30-request budget with contingency intact.
+**Selected: MGR Chennai Central (MAS) → Katpadi Jn (KPD) → KSR Bengaluru (SBC),
+transfer at KPD, service date 2026-12-17.**
+
+- **Train 1:** `12243` Chennai Central – Coimbatore Shatabdi Express
+  (Premium/Shatabdi). MAS dep 07:15 (platform 2A), KPD sched arr 08:43,
+  actual arr 08:56:42 on 2026-12-17 (`delayArrival` 14), KPD platform 1.
+- **Train 2:** `12639` Brindavan SF Express (Superfast). MAS dep 07:40
+  (platform 6), KPD sched arr 09:33 / sched dep 09:35, actual dep 09:52:08
+  (`delayDeparture` 17), KPD platform 1.
+- **Scheduled connection buffer:** 52 minutes (08:43 → 09:35) — tight but
+  legal: above the 30-minute planner minimum, the 10-minute thin-buffer
+  policy threshold is evaluated against live medians, and both legs are
+  daily services so the pattern repeats.
+- **Why this pair:** both run daily and ran on the evidence date; both showed
+  live real-time tracking with sub-2-minute freshness; both serve KPD as a
+  through halt (sequence 42 on both routes, halt flag true); arrival and
+  departure timestamps are directly observed (not carried); both share KPD
+  platform 1 on the evidence date, which bounds the transfer-time case.
+  Runner-up `12675 → 22625` (62-minute buffer) is documented in the segment
+  evidence as the fallback pair.
+
+Evidence: `trains/between` segment results (Probes 010–011), both full
+schedules (Probes 012–013) and both live feeds (Probes 014–015). No leg was
+taken from public timetables: every train number, time and platform below was
+observed live on 2026-12-17. The journey planner independently returned 70
+itineraries across the MAS–KPD–SBC segments (Probe 008), confirming this is a
+genuine two-leg corridor, not an artificial split of a direct run
+(`direct[]` options exist per segment but the selected legs are different
+trains).
 
 ## 4. Limitations carried forward
 
-- Station codes, train numbers, run days, live coverage, platform data, and
-  exception coverage are all unverified until probed.
-- Delay-report history coverage for any chosen train is unknown.
-- If no hub yields a real two-leg itinerary with live coverage on both legs,
-  Phase 1 must report that gap rather than weaken the criteria.
+- Verified live on 2026-12-17: station codes (MAS, KPD, SA, ED, VM, SBC),
+  both train numbers and run days, both schedules through KPD, both live
+  feeds with observed KPD arrival/departure timestamps, per-stop delay
+  fields and platform values.
+- Still unverified: Jolarpettai code (Probe 002 transport failure, no retry);
+  exception coverage (no `exceptions` key appeared in either live payload —
+  cannot distinguish "none" from "omitted"); station-board coverage;
+  delay-report history for either train; billing-period reset date.
+- Delay-report history coverage for the chosen trains is unknown; L1
+  historical profiles need a permitted source (retention default-deny).
+- The 12243 schedule evidence is truncated before KPD (early sanitizer cap);
+  its KPD service rests on the segment result plus the live feed instead.

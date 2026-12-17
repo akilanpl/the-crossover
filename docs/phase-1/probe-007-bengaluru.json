@@ -1,0 +1,67 @@
+{
+  "attempt": 7,
+  "timestamp_utc": "2026-12-17T05:20:30Z",
+  "endpoint": "/v1/lookup/search/stations?q=Bengaluru&limit=5",
+  "purpose": "Phase1-Probe007 destination code Bengaluru",
+  "http_status": 200,
+  "trace_id": "feee66db-3f22-4582-93f0-a13b6dc01153",
+  "quota": {
+    "limit_month": "500",
+    "remaining_month": "494",
+    "limit_min": "30",
+    "remaining_min": "25"
+  },
+  "kind": "stations",
+  "succeeded": true,
+  "sanitized": {
+    "success": true,
+    "data": [
+      {
+        "code": "SBC",
+        "name": "KSR Bengaluru",
+        "isActive": true,
+        "haltCount": 221
+      },
+      {
+        "code": "BNC",
+        "name": "Bengaluru Cantt",
+        "isActive": true,
+        "haltCount": 141
+      },
+      {
+        "code": "SMVB",
+        "name": "SMVT Bengaluru",
+        "isActive": true,
+        "haltCount": 168
+      },
+      {
+        "code": "BNCE",
+        "name": "Bengaluru East",
+        "isActive": true,
+        "haltCount": 28
+      }
+    ],
+    "meta": {
+      "source": "database"
+    }
+  },
+  "station_count": 4,
+  "station_matches": [
+    {
+      "code": "SBC",
+      "name": "KSR Bengaluru"
+    },
+    {
+      "code": "BNC",
+      "name": "Bengaluru Cantt"
+    },
+    {
+      "code": "SMVB",
+      "name": "SMVT Bengaluru"
+    },
+    {
+      "code": "BNCE",
+      "name": "Bengaluru East"
+    }
+  ]
+}

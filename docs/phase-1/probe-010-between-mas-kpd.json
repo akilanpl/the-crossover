@@ -1,0 +1,323 @@
+{
+  "attempt": 10,
+  "timestamp_utc": "2026-12-17T05:22:06Z",
+  "endpoint": "/v1/trains/between/MAS/KPD",
+  "purpose": "Phase1-Probe010 direct services MAS-KPD",
+  "http_status": 200,
+  "trace_id": "b4e54174-2455-4001-9892-0ea7a310c67a",
+  "quota": {
+    "limit_month": "500",
+    "remaining_month": "492",
+    "limit_min": "30",
+    "remaining_min": "29"
+  },
+  "kind": "train",
+  "succeeded": true,
+  "sanitized": {
+    "success": true,
+    "data": {
+      "from": {
+        "code": "MAS",
+        "name": "MGR Chennai Central"
+      },
+      "to": {
+        "code": "KPD",
+        "name": "Katpadi Jn"
+      },
+      "trains": [
+        {
+          "train": {
+            "number": "20607",
+            "name": "Chennai Central - Mysuru Vande Bharat Express",
+            "type": "Vande Bharat Express",
+            "runDays": [
+              "mon",
+              "tue",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "from": {
+            "code": "MAS",
+            "name": "MGR Chennai Central",
+            "city": "Chennai",
+            "departure": "05:50",
+            "sequence": 1
+          },
+          "to": {
+            "code": "KPD",
+            "name": "Katpadi Jn",
+            "city": "Vellore",
+            "arrival": "07:13",
+            "sequence": 42
+          }
+        },
+        {
+          "train": {
+            "number": "12007",
+            "name": "Chennai Central - Mysuru Shatabdi Express",
+            "type": "Shatabdi Express",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "from": {
+            "code": "MAS",
+            "name": "MGR Chennai Central",
+            "city": "Chennai",
+            "departure": "06:00",
+            "sequence": 1
+          },
+          "to": {
+            "code": "KPD",
+            "name": "Katpadi Jn",
+            "city": "Vellore",
+            "arrival": "07:28",
+            "sequence": 42
+          }
+        },
+        {
+          "train": {
+            "number": "12675",
+            "name": "Kovai SF Express",
+            "type": "Superfast Express",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "from": {
+            "code": "MAS",
+            "name": "MGR Chennai Central",
+            "city": "Chennai",
+            "departure": "06:10",
+            "sequence": 1
+          },
+          "to": {
+            "code": "KPD",
+            "name": "Katpadi Jn",
+            "city": "Vellore",
+            "arrival": "08:03",
+            "sequence": 42
+          }
+        },
+        {
+          "train": {
+            "number": "12243",
+            "name": "Chennai Central - Coimbatore Shatabdi Express",
+            "type": "Shatabdi Express",
+            "runDays": [
+              "mon",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "from": {
+            "code": "MAS",
+            "name": "MGR Chennai Central",
+            "city": "Chennai",
+            "departure": "07:15",
+            "sequence": 1
+          },
+          "to": {
+            "code": "KPD",
+            "name": "Katpadi Jn",
+            "city": "Vellore",
+            "arrival": "08:43",
+            "sequence": 42
+          }
+        },
+        {
+          "train": {
+            "number": "22625",
+            "name": "Chennai Central - KSR Bengaluru Double Decker Express",
+            "type": "Superfast Express",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "from": {
+            "code": "MAS",
+            "name": "MGR Chennai Central",
+            "city": "Chennai",
+            "departure": "07:25",
+            "sequence": 1
+          },
+          "to": {
+            "code": "KPD",
+            "name": "Katpadi Jn",
+            "city": "Vellore",
+            "arrival": "09:03",
+            "sequence": 42
+          }
+        },
+        {
+          "train": {
+            "number": "12639",
+            "name": "Brindavan SF Express",
+            "type": "Superfast Express",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "from": {
+            "code": "MAS",
+            "name": "MGR Chennai Central",
+            "city": "Chennai",
+            "departure": "07:40",
+            "sequence": 1
+          },
+          "to": {
+            "code": "KPD",
+            "name": "Katpadi Jn",
+            "city": "Vellore",
+            "arrival": "09:33",
+            "sequence": 42
+          }
+        },
+        {
+          "train": {
+            "number": "12970",
+            "name": "Coimbatore SF Express",
+            "type": "Superfast Express",
+            "runDays": [
+              "tue"
+            ]
+          },
+          "from": {
+            "code": "MAS",
+            "name": "MGR Chennai Central",
+            "city": "Chennai",
+            "departure": "08:40",
+            "sequence": 300
+          },
+          "to": {
+            "code": "KPD",
+            "name": "Katpadi Jn",
+            "city": "Vellore",
+            "arrival": "10:25",
+            "sequence": 341
+          }
+        },
+        {
+          "train": {
+            "number": "22601",
+            "name": "Sainagar Shirdi SF Express",
+            "type": "Superfast Express",
+            "runDays": [
+              "wed"
+            ]
+          },
+          "from": {
+            "code": "MAS",
+            "name": "MGR Chennai Central",
+            "city": "Chennai",
+            "departure": "10:25",
+            "sequence": 1
+          },
+          "to": {
+            "code": "KPD",
+            "name": "Katpadi Jn",
+            "city": "Vellore",
+            "arrival": "12:08",
+            "sequence": 42
+          }
+        },
+        {
+          "train": {
+            "number": "22637",
+            "name": "West Coast SF Express",
+            "type": "Superfast Express",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "from": {
+            "code": "MAS",
+            "name": "MGR Chennai Central",
+            "city": "Chennai",
+            "departure": "13:25",
+            "sequence": 1
+          },
+          "to": {
+            "code": "KPD",
+            "name": "Katpadi Jn",
+            "city": "Vellore",
+            "arrival": "15:23",
+            "sequence": 42
+          }
+        },
+        {
+          "train": {
+            "number": "16551",
+            "name": "Ashokapuram SF Express",
+            "type": "Mail/Express",
+            "runDays": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "from": {
+            "code": "MAS",
+            "name": "MGR Chennai Central",
+            "city": "Chennai",
+            "departure": "13:35",
+            "sequence": 1
+          },
+          "to": {
+            "code": "KPD",
+            "name": "Katpadi Jn",
+            "city": "Vellore",
+            "arrival": "15:43",
+            "sequence": 42
+          }
+        }
+      ],
+      "count": 43
+    },
+    "meta": {
+      "source": "database"
+    }
+  },
+  "train_numbers": [],
+  "statuses": [],
+  "delays": []
+}

@@ -1,0 +1,789 @@
+{
+  "attempt": 13,
+  "timestamp_utc": "2026-12-17T05:23:38Z",
+  "endpoint": "/v1/trains/12639",
+  "purpose": "Phase1-Probe013 schedule train 12639",
+  "http_status": 200,
+  "trace_id": "0c015084-7636-4a2a-9844-98b03566361b",
+  "quota": {
+    "limit_month": "500",
+    "remaining_month": "489",
+    "limit_min": "30",
+    "remaining_min": "28"
+  },
+  "kind": "train",
+  "succeeded": true,
+  "sanitized": {
+    "success": true,
+    "data": {
+      "train": {
+        "number": "12639",
+        "name": "Brindavan SF Express",
+        "type": "Superfast Express",
+        "category": "Express",
+        "source": {
+          "code": "MAS",
+          "name": "MGR Chennai Central"
+        },
+        "destination": {
+          "code": "SBC",
+          "name": "KSR Bengaluru"
+        },
+        "runDays": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "classes": [
+          "CC",
+          "2S"
+        ],
+        "availableClasses": [
+          "CC",
+          "2S"
+        ]
+      },
+      "route": [
+        {
+          "sequence": 1,
+          "station": {
+            "code": "MAS",
+            "name": "MGR Chennai Central"
+          },
+          "isHalt": true,
+          "platform": "6",
+          "departure": "07:40",
+          "departureDay": 1
+        },
+        {
+          "sequence": 2,
+          "station": {
+            "code": "BBQ",
+            "name": "Basin Bridge Jn"
+          },
+          "isHalt": false,
+          "arrival": "07:42",
+          "arrivalDay": 1,
+          "departure": "07:42",
+          "departureDay": 1
+        },
+        {
+          "sequence": 3,
+          "station": {
+            "code": "VPY",
+            "name": "Vyasarpadi"
+          },
+          "isHalt": false,
+          "arrival": "07:43",
+          "arrivalDay": 1,
+          "departure": "07:43",
+          "departureDay": 1
+        },
+        {
+          "sequence": 4,
+          "station": {
+            "code": "VJM",
+            "name": "Vyasarpadi Jeeva"
+          },
+          "isHalt": false,
+          "arrival": "07:43",
+          "arrivalDay": 1,
+          "departure": "07:43",
+          "departureDay": 1
+        },
+        {
+          "sequence": 5,
+          "station": {
+            "code": "PER",
+            "name": "Perambur"
+          },
+          "isHalt": false,
+          "arrival": "07:44",
+          "arrivalDay": 1,
+          "departure": "07:44",
+          "departureDay": 1
+        },
+        {
+          "sequence": 6,
+          "station": {
+            "code": "PCW",
+            "name": "Perambur Carriage Works"
+          },
+          "isHalt": false,
+          "arrival": "07:45",
+          "arrivalDay": 1,
+          "departure": "07:45",
+          "departureDay": 1
+        },
+        {
+          "sequence": 7,
+          "station": {
+            "code": "PEW",
+            "name": "Perambur Loco Works"
+          },
+          "isHalt": false,
+          "arrival": "07:46",
+          "arrivalDay": 1,
+          "departure": "07:46",
+          "departureDay": 1
+        },
+        {
+          "sequence": 8,
+          "station": {
+            "code": "VLK",
+            "name": "Villivakkam"
+          },
+          "isHalt": false,
+          "arrival": "07:47",
+          "arrivalDay": 1,
+          "departure": "07:47",
+          "departureDay": 1
+        },
+        {
+          "sequence": 9,
+          "station": {
+            "code": "KOTR",
+            "name": "Korattur"
+          },
+          "isHalt": false,
+          "arrival": "07:49",
+          "arrivalDay": 1,
+          "departure": "07:49",
+          "departureDay": 1
+        },
+        {
+          "sequence": 10,
+          "station": {
+            "code": "PVM",
+            "name": "Pattaravakkam"
+          },
+          "isHalt": false,
+          "arrival": "07:51",
+          "arrivalDay": 1,
+          "departure": "07:51",
+          "departureDay": 1
+        },
+        {
+          "sequence": 11,
+          "station": {
+            "code": "ABU",
+            "name": "Ambattur"
+          },
+          "isHalt": false,
+          "arrival": "07:52",
+          "arrivalDay": 1,
+          "departure": "07:52",
+          "departureDay": 1
+        },
+        {
+          "sequence": 12,
+          "station": {
+            "code": "TMVL",
+            "name": "Tirumullaivayil"
+          },
+          "isHalt": false,
+          "arrival": "07:53",
+          "arrivalDay": 1,
+          "departure": "07:53",
+          "departureDay": 1
+        },
+        {
+          "sequence": 13,
+          "station": {
+            "code": "ANNR",
+            "name": "Annanur"
+          },
+          "isHalt": false,
+          "arrival": "07:54",
+          "arrivalDay": 1,
+          "departure": "07:54",
+          "departureDay": 1
+        },
+        {
+          "sequence": 14,
+          "station": {
+            "code": "AVD",
+            "name": "Avadi"
+          },
+          "isHalt": false,
+          "arrival": "07:56",
+          "arrivalDay": 1,
+          "departure": "07:56",
+          "departureDay": 1
+        },
+        {
+          "sequence": 15,
+          "station": {
+            "code": "HC",
+            "name": "Hindu College"
+          },
+          "isHalt": false,
+          "arrival": "07:58",
+          "arrivalDay": 1,
+          "departure": "07:58",
+          "departureDay": 1
+        },
+        {
+          "sequence": 16,
+          "station": {
+            "code": "PAB",
+            "name": "Pattabiram"
+          },
+          "isHalt": false,
+          "arrival": "07:59",
+          "arrivalDay": 1,
+          "departure": "07:59",
+          "departureDay": 1
+        },
+        {
+          "sequence": 17,
+          "station": {
+            "code": "NEC",
+            "name": "Nemilicherry Halt"
+          },
+          "isHalt": false,
+          "arrival": "08:01",
+          "arrivalDay": 1,
+          "departure": "08:01",
+          "departureDay": 1
+        },
+        {
+          "sequence": 18,
+          "station": {
+            "code": "TI",
+            "name": "Tiruninravur"
+          },
+          "isHalt": false,
+          "arrival": "08:02",
+          "arrivalDay": 1,
+          "departure": "08:02",
+          "departureDay": 1
+        },
+        {
+          "sequence": 19,
+          "station": {
+            "code": "VEU",
+            "name": "Veppampattu"
+          },
+          "isHalt": false,
+          "arrival": "08:05",
+          "arrivalDay": 1,
+          "departure": "08:05",
+          "departureDay": 1
+        },
+        {
+          "sequence": 20,
+          "station": {
+            "code": "SVR",
+            "name": "Sevvapet Road"
+          },
+          "isHalt": false,
+          "arrival": "08:08",
+          "arrivalDay": 1,
+          "departure": "08:08",
+          "departureDay": 1
+        },
+        {
+          "sequence": 21,
+          "station": {
+            "code": "PTLR",
+            "name": "Putlur Halt"
+          },
+          "isHalt": false,
+          "arrival": "08:10",
+          "arrivalDay": 1,
+          "departure": "08:10",
+          "departureDay": 1
+        },
+        {
+          "sequence": 22,
+          "station": {
+            "code": "TRL",
+            "name": "Tiruvallur"
+          },
+          "isHalt": false,
+          "arrival": "08:12",
+          "arrivalDay": 1,
+          "departure": "08:12",
+          "departureDay": 1
+        },
+        {
+          "sequence": 23,
+          "station": {
+            "code": "EGT",
+            "name": "Egattur"
+          },
+          "isHalt": false,
+          "arrival": "08:15",
+          "arrivalDay": 1,
+          "departure": "08:15",
+          "departureDay": 1
+        },
+        {
+          "sequence": 24,
+          "station": {
+            "code": "KBT",
+            "name": "Kadambattur"
+          },
+          "isHalt": false,
+          "arrival": "08:17",
+          "arrivalDay": 1,
+          "departure": "08:17",
+          "departureDay": 1
+        },
+        {
+          "sequence": 25,
+          "station": {
+            "code": "SPAM",
+            "name": "Senji Panambakkam"
+          },
+          "isHalt": false,
+          "arrival": "08:19",
+          "arrivalDay": 1,
+          "departure": "08:19",
+          "departureDay": 1
+        },
+        {
+          "sequence": 26,
+          "station": {
+            "code": "MAF",
+            "name": "Manavur"
+          },
+          "isHalt": false,
+          "arrival": "08:22",
+          "arrivalDay": 1,
+          "departure": "08:22",
+          "departureDay": 1
+        },
+        {
+          "sequence": 27,
+          "station": {
+            "code": "TO",
+            "name": "Tiruvalangadu"
+          },
+          "isHalt": false,
+          "arrival": "08:25",
+          "arrivalDay": 1,
+          "departure": "08:25",
+          "departureDay": 1
+        },
+        {
+          "sequence": 28,
+          "station": {
+            "code": "MSU",
+            "name": "Mosur"
+          },
+          "isHalt": false,
+          "arrival": "08:29",
+          "arrivalDay": 1,
+          "departure": "08:29",
+          "departureDay": 1
+        },
+        {
+          "sequence": 29,
+          "station": {
+            "code": "PLMG",
+            "name": "Puliyamangalam"
+          },
+          "isHalt": false,
+          "arrival": "08:32",
+          "arrivalDay": 1,
+          "departure": "08:32",
+          "departureDay": 1
+        },
+        {
+          "sequence": 30,
+          "station": {
+            "code": "AJJ",
+            "name": "Arakkonam Jn"
+          },
+          "isHalt": true,
+          "platform": "4",
+          "arrival": "08:33",
+          "arrivalDay": 1,
+          "departure": "08:35",
+          "departureDay": 1
+        },
+        {
+          "sequence": 31,
+          "station": {
+            "code": "MLPM",
+            "name": "Melpakkam"
+          },
+          "isHalt": false,
+          "arrival": "08:37",
+          "arrivalDay": 1,
+          "departure": "08:37",
+          "departureDay": 1
+        },
+        {
+          "sequence": 32,
+          "station": {
+            "code": "CTRE",
+            "name": "Chitteri"
+          },
+          "isHalt": false,
+          "arrival": "08:40",
+          "arrivalDay": 1,
+          "departure": "08:40",
+          "departureDay": 1
+        },
+        {
+          "sequence": 33,
+          "station": {
+            "code": "AVN",
+            "name": "Anavardikhanpettai"
+          },
+          "isHalt": false,
+          "arrival": "08:42",
+          "arrivalDay": 1,
+          "departure": "08:42",
+          "departureDay": 1
+        },
+        {
+          "sequence": 34,
+          "station": {
+            "code": "MDVE",
+            "name": "Mahendravadi"
+          },
+          "isHalt": false,
+          "arrival": "08:46",
+          "arrivalDay": 1,
+          "departure": "08:46",
+          "departureDay": 1
+        },
+        {
+          "sequence": 35,
+          "station": {
+            "code": "SHU",
+            "name": "Sholinghur"
+          },
+          "isHalt": true,
+          "platform": "1",
+          "arrival": "08:48",
+          "arrivalDay": 1,
+          "departure": "08:50",
+          "departureDay": 1
+        },
+        {
+          "sequence": 36,
+          "station": {
+            "code": "TUG",
+            "name": "Thalangai"
+          },
+          "isHalt": false,
+          "arrival": "08:58",
+          "arrivalDay": 1,
+          "departure": "08:58",
+          "departureDay": 1
+        },
+        {
+          "sequence": 37,
+          "station": {
+            "code": "MRLM",
+            "name": "Marudalam"
+          },
+          "isHalt": false,
+          "arrival": "09:00",
+          "arrivalDay": 1,
+          "departure": "09:00",
+          "departureDay": 1
+        },
+        {
+          "sequence": 38,
+          "station": {
+            "code": "WJR",
+            "name": "Walajah Road"
+          },
+          "isHalt": true,
+          "platform": "1",
+          "arrival": "09:06",
+          "arrivalDay": 1,
+          "departure": "09:08",
+          "departureDay": 1
+        },
+        {
+          "sequence": 39,
+          "station": {
+            "code": "MCN",
+            "name": "Mukundarayapurm"
+          },
+          "isHalt": false,
+          "arrival": "09:16",
+          "arrivalDay": 1,
+          "departure": "09:16",
+          "departureDay": 1
+        },
+        {
+          "sequence": 40,
+          "station": {
+            "code": "THL",
+            "name": "Tiruvalam"
+          },
+          "isHalt": false,
+          "arrival": "09:21",
+          "arrivalDay": 1,
+          "departure": "09:21",
+          "departureDay": 1
+        },
+        {
+          "sequence": 41,
+          "station": {
+            "code": "SVUR",
+            "name": "Sevur"
+          },
+          "isHalt": false,
+          "arrival": "09:27",
+          "arrivalDay": 1,
+          "departure": "09:27",
+          "departureDay": 1
+        },
+        {
+          "sequence": 42,
+          "station": {
+            "code": "KPD",
+            "name": "Katpadi Jn"
+          },
+          "isHalt": true,
+          "platform": "1",
+          "arrival": "09:33",
+          "arrivalDay": 1,
+          "departure": "09:35",
+          "departureDay": 1
+        },
+        {
+          "sequence": 43,
+          "station": {
+            "code": "LTI",
+            "name": "Latteri"
+          },
+          "isHalt": false,
+          "arrival": "09:40",
+          "arrivalDay": 1,
+          "departure": "09:40",
+          "departureDay": 1
+        },
+        {
+          "sequence": 44,
+          "station": {
+            "code": "VJ",
+            "name": "Virinchipuram"
+          },
+          "isHalt": false,
+          "arrival": "09:43",
+          "arrivalDay": 1,
+          "departure": "09:43",
+          "departureDay": 1
+        },
+        {
+          "sequence": 45,
+          "station": {
+            "code": "KVN",
+            "name": "Kavanur"
+          },
+          "isHalt": false,
+          "arrival": "09:47",
+          "arrivalDay": 1,
+          "departure": "09:47",
+          "departureDay": 1
+        },
+        {
+          "sequence": 46,
+          "station": {
+            "code": "GYM",
+            "name": "Gudiyattam"
+          },
+          "isHalt": false,
+          "arrival": "09:52",
+          "arrivalDay": 1,
+          "departure": "09:52",
+          "departureDay": 1
+        },
+        {
+          "sequence": 47,
+          "station": {
+            "code": "MEH",
+            "name": "Melalathur"
+          },
+          "isHalt": false,
+          "arrival": "09:55",
+          "arrivalDay": 1,
+          "departure": "09:55",
+          "departureDay": 1
+        },
+        {
+          "sequence": 48,
+          "station": {
+            "code": "VLT",
+            "name": "Valathoor"
+          },
+          "isHalt": false,
+          "arrival": "09:58",
+          "arrivalDay": 1,
+          "departure": "09:58",
+          "departureDay": 1
+        },
+        {
+          "sequence": 49,
+          "station": {
+            "code": "MPI",
+            "name": "Melpatti"
+          },
+          "isHalt": false,
+          "arrival": "10:02",
+          "arrivalDay": 1,
+          "departure": "10:02",
+          "departureDay": 1
+        },
+        {
+          "sequence": 50,
+          "station": {
+            "code": "PCKM",
+            "name": "Pachchakuppam"
+          },
+          "isHalt": false,
+          "arrival": "10:06",
+          "arrivalDay": 1,
+          "departure": "10:06",
+          "departureDay": 1
+        },
+        {
+          "sequence": 51,
+          "station": {
+            "code": "AB",
+            "name": "Ambur"
+          },
+          "isHalt": true,
+          "platform": "3",
+          "arrival": "10:10",
+          "arrivalDay": 1,
+          "departure": "10:12",
+          "departureDay": 1
+        },
+        {
+          "sequence": 52,
+          "station": {
+            "code": "VGM",
+            "name": "Vinnamangalam"
+          },
+          "isHalt": false,
+          "arrival": "10:18",
+          "arrivalDay": 1,
+          "departure": "10:18",
+          "departureDay": 1
+        },
+        {
+          "sequence": 53,
+          "station": {
+            "code": "VN",
+            "name": "Vaniyambadi"
+          },
+          "isHalt": true,
+          "platform": "3",
+          "arrival": "10:25",
+          "arrivalDay": 1,
+          "departure": "10:27",
+          "departureDay": 1
+        },
+        {
+          "sequence": 54,
+          "station": {
+            "code": "KDY",
+            "name": "Kettandapatti"
+          },
+          "isHalt": false,
+          "arrival": "10:42",
+          "arrivalDay": 1,
+          "departure": "10:42",
+          "departureDay": 1
+        },
+        {
+          "sequence": 55,
+          "station": {
+            "code": "JTJ",
+            "name": "Jolarpettai Jn"
+          },
+          "isHalt": true,
+          "platform": "1",
+          "arrival": "10:53",
+          "arrivalDay": 1,
+          "departure": "10:55",
+          "departureDay": 1
+        },
+        {
+          "sequence": 56,
+          "station": {
+            "code": "SKPT",
+            "name": "Somanayakkanpti"
+          },
+          "isHalt": false,
+          "arrival": "11:03",
+          "arrivalDay": 1,
+          "departure": "11:03",
+          "departureDay": 1
+        },
+        {
+          "sequence": 57,
+          "station": {
+            "code": "PU",
+            "name": "Patchur"
+          },
+          "isHalt": false,
+          "arrival": "11:11",
+          "arrivalDay": 1,
+          "departure": "11:11",
+          "departureDay": 1
+        },
+        {
+          "sequence": 58,
+          "station": {
+            "code": "MAR",
+            "name": "Mulanur"
+          },
+          "isHalt": false,
+          "arrival": "11:21",
+          "arrivalDay": 1,
+          "departure": "11:21",
+          "departureDay": 1
+        },
+        {
+          "sequence": 59,
+          "station": {
+            "code": "KPN",
+            "name": "Kuppam"
+          },
+          "isHalt": true,
+          "platform": "2",
+          "arrival": "11:32",
+          "arrivalDay": 1,
+          "departure": "11:33",
+          "departureDay": 1
+        },
+        {
+          "sequence": 60,
+          "station": {
+            "code": "GDP",
+            "name": "Gudupulli"
+          },
+          "isHalt": false,
+          "arrival": "11:42",
+          "arrivalDay": 1,
+          "departure": "11:42",
+          "departureDay": 1
+        }
+      ]
+    },
+    "meta": {
+      "source": "database"
+    }
+  },
+  "train_numbers": [
+    "12639"
+  ],
+  "statuses": [],
+  "delays": []
+}

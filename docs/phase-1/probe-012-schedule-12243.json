@@ -1,0 +1,180 @@
+{
+  "attempt": 12,
+  "timestamp_utc": "2026-12-17T05:23:07Z",
+  "endpoint": "/v1/trains/12243",
+  "purpose": "Phase1-Probe012 schedule train 12243",
+  "http_status": 200,
+  "trace_id": "c70c13da-5d17-4853-b247-96e0a179efd0",
+  "quota": {
+    "limit_month": "500",
+    "remaining_month": "490",
+    "limit_min": "30",
+    "remaining_min": "29"
+  },
+  "kind": "train",
+  "succeeded": true,
+  "sanitized": {
+    "success": true,
+    "data": {
+      "train": {
+        "number": "12243",
+        "name": "Chennai Central - Coimbatore Shatabdi Express",
+        "type": "Shatabdi Express",
+        "category": "Premium",
+        "source": {
+          "code": "MAS",
+          "name": "MGR Chennai Central"
+        },
+        "destination": {
+          "code": "CBE",
+          "name": "Coimbatore Jn"
+        },
+        "runDays": [
+          "mon",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "classes": [
+          "EC",
+          "CC"
+        ],
+        "availableClasses": [
+          "EC",
+          "CC"
+        ]
+      },
+      "route": [
+        {
+          "sequence": 1,
+          "station": {
+            "code": "MAS",
+            "name": "MGR Chennai Central"
+          },
+          "isHalt": true,
+          "platform": "2A",
+          "departure": "07:15",
+          "departureDay": 1
+        },
+        {
+          "sequence": 2,
+          "station": {
+            "code": "BBQ",
+            "name": "Basin Bridge Jn"
+          },
+          "isHalt": false,
+          "arrival": "07:16",
+          "arrivalDay": 1,
+          "departure": "07:16",
+          "departureDay": 1
+        },
+        {
+          "sequence": 3,
+          "station": {
+            "code": "VPY",
+            "name": "Vyasarpadi"
+          },
+          "isHalt": false,
+          "arrival": "07:17",
+          "arrivalDay": 1,
+          "departure": "07:17",
+          "departureDay": 1
+        },
+        {
+          "sequence": 4,
+          "station": {
+            "code": "VJM",
+            "name": "Vyasarpadi Jeeva"
+          },
+          "isHalt": false,
+          "arrival": "07:18",
+          "arrivalDay": 1,
+          "departure": "07:18",
+          "departureDay": 1
+        },
+        {
+          "sequence": 5,
+          "station": {
+            "code": "PER",
+            "name": "Perambur"
+          },
+          "isHalt": false,
+          "arrival": "07:19",
+          "arrivalDay": 1,
+          "departure": "07:19",
+          "departureDay": 1
+        },
+        {
+          "sequence": 6,
+          "station": {
+            "code": "PCW",
+            "name": "Perambur Carriage Works"
+          },
+          "isHalt": false,
+          "arrival": "07:19",
+          "arrivalDay": 1,
+          "departure": "07:19",
+          "departureDay": 1
+        },
+        {
+          "sequence": 7,
+          "station": {
+            "code": "PEW",
+            "name": "Perambur Loco Works"
+          },
+          "isHalt": false,
+          "arrival": "07:20",
+          "arrivalDay": 1,
+          "departure": "07:20",
+          "departureDay": 1
+        },
+        {
+          "sequence": 8,
+          "station": {
+            "code": "VLK",
+            "name": "Villivakkam"
+          },
+          "isHalt": false,
+          "arrival": "07:21",
+          "arrivalDay": 1,
+          "departure": "07:21",
+          "departureDay": 1
+        },
+        {
+          "sequence": 9,
+          "station": {
+            "code": "KOTR",
+            "name": "Korattur"
+          },
+          "isHalt": false,
+          "arrival": "07:23",
+          "arrivalDay": 1,
+          "departure": "07:23",
+          "departureDay": 1
+        },
+        {
+          "sequence": 10,
+          "station": {
+            "code": "PVM",
+            "name": "Pattaravakkam"
+          },
+          "isHalt": false,
+          "arrival": "07:25",
+          "arrivalDay": 1,
+          "departure": "07:25",
+          "departureDay": 1
+        }
+      ]
+    },
+    "meta": {
+      "source": "database"
+    }
+  },
+  "train_numbers": [
+    "12243"
+  ],
+  "statuses": [],
+  "delays": []
+}

@@ -1,0 +1,77 @@
+{
+  "attempt": 6,
+  "timestamp_utc": "2026-12-17T05:20:25Z",
+  "endpoint": "/v1/lookup/search/stations?q=Chennai%20Central&limit=5",
+  "purpose": "Phase1-Probe006 origin code Chennai Central",
+  "http_status": 200,
+  "trace_id": "012b463e-b316-4e70-90b0-ef69fd33f059",
+  "quota": {
+    "limit_month": "500",
+    "remaining_month": "495",
+    "limit_min": "30",
+    "remaining_min": "26"
+  },
+  "kind": "stations",
+  "succeeded": true,
+  "sanitized": {
+    "success": true,
+    "data": [
+      {
+        "code": "MAS",
+        "name": "MGR Chennai Central",
+        "isActive": true,
+        "haltCount": 201
+      },
+      {
+        "code": "MASS",
+        "name": "Chennai Central Suburban",
+        "isActive": true,
+        "haltCount": 251
+      },
+      {
+        "code": "MSB",
+        "name": "Chennai Beach",
+        "isActive": true,
+        "haltCount": 553
+      },
+      {
+        "code": "MS",
+        "name": "Chennai Egmore",
+        "isActive": true,
+        "haltCount": 535
+      },
+      {
+        "code": "MSF",
+        "name": "Chennai Fort",
+        "isActive": true,
+        "haltCount": 474
+      }
+    ],
+    "meta": {
+      "source": "database"
+    }
+  },
+  "station_count": 5,
+  "station_matches": [
+    {
+      "code": "MAS",
+      "name": "MGR Chennai Central"
+    },
+    {
+      "code": "MASS",
+      "name": "Chennai Central Suburban"
+    },
+    {
+      "code": "MSB",
+      "name": "Chennai Beach"
+    },
+    {
+      "code": "MS",
+      "name": "Chennai Egmore"
+    },
+    {
+      "code": "MSF",
+      "name": "Chennai Fort"
+    }
+  ]
+}

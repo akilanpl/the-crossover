@@ -1,0 +1,759 @@
+{
+  "attempt": 14,
+  "timestamp_utc": "2026-12-17T05:23:53Z",
+  "endpoint": "/v1/trains/12243/live",
+  "purpose": "Phase1-Probe014 live train 12243",
+  "http_status": 200,
+  "trace_id": "c85f96bf-0ec6-42ce-a0ab-be6b5b3b5939",
+  "quota": {
+    "limit_month": "500",
+    "remaining_month": "488",
+    "limit_min": "30",
+    "remaining_min": "27"
+  },
+  "kind": "train",
+  "succeeded": true,
+  "sanitized": {
+    "success": true,
+    "data": {
+      "trainNumber": "12243",
+      "trainName": "Chennai Central - Coimbatore Shatabdi Express",
+      "startDate": "2026-12-17",
+      "lastUpdatedAt": "2026-12-17T10:52:51+05:30",
+      "status": "running",
+      "train": {
+        "number": "12243",
+        "name": "Chennai Central - Coimbatore Shatabdi Express",
+        "type": "Shatabdi Express",
+        "category": "Premium",
+        "source": {
+          "code": "MAS",
+          "name": "MGR Chennai Central"
+        },
+        "destination": {
+          "code": "CBE",
+          "name": "Coimbatore Jn"
+        },
+        "runDays": [
+          "mon",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ]
+      },
+      "isLive": true,
+      "trackingMode": "real-time",
+      "previousHalt": {
+        "stationCode": "JTJ",
+        "stationName": "Jolarpettai Jn",
+        "sequence": 55
+      },
+      "nextHalt": {
+        "stationCode": "SA",
+        "stationName": "Salem Jn",
+        "sequence": 72
+      },
+      "delayMinutes": 4,
+      "currentLocation": {
+        "stationCode": "LCR",
+        "stationName": "Lokur",
+        "sequence": 67,
+        "status": "at-station",
+        "isHalt": false,
+        "delayMinutes": 4
+      },
+      "route": [
+        {
+          "sequence": 1,
+          "stationCode": "MAS",
+          "stationName": "MGR Chennai Central",
+          "isHalt": true,
+          "status": "departed",
+          "scheduledDeparture": "2026-12-17T07:15:00+05:30",
+          "departureDay": 1,
+          "actualDeparture": "2026-12-17T07:26:17+05:30",
+          "provenance": "observed",
+          "delayDeparture": 11,
+          "platform": "2A"
+        },
+        {
+          "sequence": 2,
+          "stationCode": "BBQ",
+          "stationName": "Basin Bridge Jn",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:16:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:16:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 3,
+          "stationCode": "VPY",
+          "stationName": "Vyasarpadi",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:17:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:17:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 4,
+          "stationCode": "VJM",
+          "stationName": "Vyasarpadi Jeeva",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:18:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:18:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 5,
+          "stationCode": "PER",
+          "stationName": "Perambur",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:19:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:19:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 6,
+          "stationCode": "PCW",
+          "stationName": "Perambur Carriage Works",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:19:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:19:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 7,
+          "stationCode": "PEW",
+          "stationName": "Perambur Loco Works",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:20:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:20:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 8,
+          "stationCode": "VLK",
+          "stationName": "Villivakkam",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:21:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:21:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 9,
+          "stationCode": "KOTR",
+          "stationName": "Korattur",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:23:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:23:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 10,
+          "stationCode": "PVM",
+          "stationName": "Pattaravakkam",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:25:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:25:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 11,
+          "stationCode": "ABU",
+          "stationName": "Ambattur",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:26:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:26:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 12,
+          "stationCode": "TMVL",
+          "stationName": "Tirumullaivayil",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:27:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:27:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 13,
+          "stationCode": "ANNR",
+          "stationName": "Annanur",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:27:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:27:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 14,
+          "stationCode": "AVD",
+          "stationName": "Avadi",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:29:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:29:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 15,
+          "stationCode": "HC",
+          "stationName": "Hindu College",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:31:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:31:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 16,
+          "stationCode": "PAB",
+          "stationName": "Pattabiram",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:32:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:32:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 17,
+          "stationCode": "NEC",
+          "stationName": "Nemilicherry Halt",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:34:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:34:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 18,
+          "stationCode": "TI",
+          "stationName": "Tiruninravur",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:35:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:35:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 19,
+          "stationCode": "VEU",
+          "stationName": "Veppampattu",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:37:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:37:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 20,
+          "stationCode": "SVR",
+          "stationName": "Sevvapet Road",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:39:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:39:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 21,
+          "stationCode": "PTLR",
+          "stationName": "Putlur Halt",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:41:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:41:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 22,
+          "stationCode": "TRL",
+          "stationName": "Tiruvallur",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:43:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:43:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 23,
+          "stationCode": "EGT",
+          "stationName": "Egattur",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:46:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:46:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 24,
+          "stationCode": "KBT",
+          "stationName": "Kadambattur",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:47:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:47:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 25,
+          "stationCode": "SPAM",
+          "stationName": "Senji Panambakkam",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:49:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:49:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 26,
+          "stationCode": "MAF",
+          "stationName": "Manavur",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:52:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:52:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 27,
+          "stationCode": "TO",
+          "stationName": "Tiruvalangadu",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:55:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:55:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 28,
+          "stationCode": "MSU",
+          "stationName": "Mosur",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T07:58:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T07:58:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 29,
+          "stationCode": "PLMG",
+          "stationName": "Puliyamangalam",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T08:00:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T08:00:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 30,
+          "stationCode": "AJJ",
+          "stationName": "Arakkonam Jn",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T08:02:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T08:02:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 31,
+          "stationCode": "MLPM",
+          "stationName": "Melpakkam",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T08:03:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T08:03:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 32,
+          "stationCode": "CTRE",
+          "stationName": "Chitteri",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T08:07:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T08:07:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 33,
+          "stationCode": "AVN",
+          "stationName": "Anavardikhanpettai",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T08:10:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T08:10:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 34,
+          "stationCode": "MDVE",
+          "stationName": "Mahendravadi",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T08:14:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T08:14:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 35,
+          "stationCode": "SHU",
+          "stationName": "Sholinghur",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T08:16:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T08:16:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 36,
+          "stationCode": "TUG",
+          "stationName": "Thalangai",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T08:21:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T08:21:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 37,
+          "stationCode": "MRLM",
+          "stationName": "Marudalam",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T08:23:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T08:23:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 38,
+          "stationCode": "WJR",
+          "stationName": "Walajah Road",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T08:26:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T08:26:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 39,
+          "stationCode": "MCN",
+          "stationName": "Mukundarayapurm",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T08:32:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T08:32:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 40,
+          "stationCode": "THL",
+          "stationName": "Tiruvalam",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T08:35:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T08:35:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 41,
+          "stationCode": "SVUR",
+          "stationName": "Sevur",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T08:39:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T08:39:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 42,
+          "stationCode": "KPD",
+          "stationName": "Katpadi Jn",
+          "isHalt": true,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T08:43:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T08:45:00+05:30",
+          "departureDay": 1,
+          "actualArrival": "2026-12-17T08:56:42+05:30",
+          "actualDeparture": "2026-12-17T09:01:29+05:30",
+          "provenance": "observed",
+          "delayArrival": 14,
+          "delayDeparture": 16,
+          "platform": "1"
+        },
+        {
+          "sequence": 43,
+          "stationCode": "LTI",
+          "stationName": "Latteri",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T08:51:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T08:51:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 44,
+          "stationCode": "VJ",
+          "stationName": "Virinchipuram",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T08:55:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T08:55:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 45,
+          "stationCode": "KVN",
+          "stationName": "Kavanur",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T09:00:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T09:00:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 46,
+          "stationCode": "GYM",
+          "stationName": "Gudiyattam",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T09:05:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T09:05:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 47,
+          "stationCode": "MEH",
+          "stationName": "Melalathur",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T09:09:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T09:09:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 48,
+          "stationCode": "VLT",
+          "stationName": "Valathoor",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T09:13:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T09:13:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 49,
+          "stationCode": "MPI",
+          "stationName": "Melpatti",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T09:18:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T09:18:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 50,
+          "stationCode": "PCKM",
+          "stationName": "Pachchakuppam",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T09:22:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T09:22:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 51,
+          "stationCode": "AB",
+          "stationName": "Ambur",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T09:27:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T09:27:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 52,
+          "stationCode": "VGM",
+          "stationName": "Vinnamangalam",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T09:33:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T09:33:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 53,
+          "stationCode": "VN",
+          "stationName": "Vaniyambadi",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T09:40:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T09:40:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 54,
+          "stationCode": "KDY",
+          "stationName": "Kettandapatti",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T09:47:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T09:47:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 55,
+          "stationCode": "JTJ",
+          "stationName": "Jolarpettai Jn",
+          "isHalt": true,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T09:53:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T09:55:00+05:30",
+          "departureDay": 1,
+          "actualArrival": "2026-12-17T09:52:37+05:30",
+          "actualDeparture": "2026-12-17T09:59:00+05:30",
+          "provenance": "observed",
+          "delayArrival": 0,
+          "delayDeparture": 4,
+          "platform": "1"
+        },
+        {
+          "sequence": 56,
+          "stationCode": "TPT",
+          "stationName": "Tirupattur Jn",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T10:00:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T10:00:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 57,
+          "stationCode": "MOLK",
+          "stationName": "Molakarampatti",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T10:03:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T10:03:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 58,
+          "stationCode": "KEY",
+          "stationName": "Kagankarai",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T10:08:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T10:08:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 59,
+          "stationCode": "KNNT",
+          "stationName": "Kunnathur",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T10:12:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T10:12:00+05:30",
+          "departureDay": 1
+        },
+        {
+          "sequence": 60,
+          "stationCode": "SLY",
+          "stationName": "Samalpatti",
+          "isHalt": false,
+          "status": "departed",
+          "scheduledArrival": "2026-12-17T10:16:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T10:16:00+05:30",
+          "departureDay": 1
+        }
+      ]
+    },
+    "meta": {
+      "source": "hybrid"
+    }
+  },
+  "train_numbers": [
+    "12243"
+  ],
+  "statuses": [
+    "running",
+    "upcoming"
+  ],
+  "delays": [
+    "4",
+    "4"
+  ]
+}
