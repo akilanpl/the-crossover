@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import unittest
+from contextlib import contextmanager
 from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -196,7 +197,9 @@ class ProbeRunnerTests(unittest.TestCase):
 class HostPinningTests(unittest.TestCase):
     def _assert_rejected_before_network(self, url):
         with patch.object(
-            probe.urllib.request, "urlopen", side_effect=AssertionError("network used")
+            probe.urllib.request.OpenerDirector,
+            "open",
+            side_effect=AssertionError("network used"),
         ):
             with self.assertRaises(SystemExit):
                 probe.do_request(url, "rg_unit_test_key")
@@ -227,7 +230,9 @@ class HostPinningTests(unittest.TestCase):
 
     def test_evil_base_url_override_rejected_before_network(self):
         with patch.object(
-            probe.urllib.request, "urlopen", side_effect=AssertionError("network used")
+            probe.urllib.request.OpenerDirector,
+            "open",
+            side_effect=AssertionError("network used"),
         ):
             with patch.dict(
                 os.environ, {"RAILRADAR_API_BASE_URL": "https://evil.example.com"}
@@ -498,10 +503,19 @@ class AtomicWriteTests(unittest.TestCase):
 class GenericProbeTests(unittest.TestCase):
     def test_disallowed_method_rejected_before_network(self):
         with patch.object(
-            probe.urllib.request, "urlopen", side_effect=AssertionError("network used")
+            probe.urllib.request.OpenerDirector,
+            "open",
+            side_effect=AssertionError("network used"),
         ):
             with self.assertRaises(SystemExit):
                 probe.do_request("https://api.railradar.in/v1/probe", "k", method="DELETE")
+
+    def test_do_request_uses_protected_transport(self):
+        with patch.object(probe, "_transport") as fake_transport:
+            fake_transport.return_value.open.side_effect = AssertionError("stub")
+            with self.assertRaises(AssertionError):
+                probe.do_request("https://api.railradar.in/v1/probe", "k")
+            fake_transport.assert_called_once_with()
 
     def test_post_sends_json_body_to_pinned_host(self):
         captured = {}
@@ -516,15 +530,16 @@ class GenericProbeTests(unittest.TestCase):
             def __exit__(self, *args):
                 return False
 
-        def fake_urlopen(request, timeout=None):
-            captured["url"] = request.full_url
-            captured["method"] = request.get_method()
-            captured["content_type"] = request.get_header("Content-type")
-            captured["auth"] = request.get_header("Authorization")
-            captured["body"] = request.data
-            return FakeResponse()
+        class FakeOpener:
+            def open(self, request, timeout=None):
+                captured["url"] = request.full_url
+                captured["method"] = request.get_method()
+                captured["content_type"] = request.get_header("Content-type")
+                captured["auth"] = request.get_header("Authorization")
+                captured["body"] = request.data
+                return FakeResponse()
 
-        with patch.object(probe.urllib.request, "urlopen", side_effect=fake_urlopen):
+        with patch.object(probe, "_transport", return_value=FakeOpener()):
             status, _, payload, _ = probe.do_request(
                 "https://api.railradar.in/v1/journeys/plan",
                 "rg_unit_test_key",
@@ -625,9 +640,29 @@ class GenericProbeTests(unittest.TestCase):
                 ]
             },
         }
-        count, trains = probe.summarize_journey_plan(payload)
-        self.assertEqual(count, 2)
-        self.assertEqual(sorted(trains), ["12639", "12675", "22637"])
+        summary = probe.summarize_journey_plan(payload)
+        self.assertEqual(summary["connecting"], 2)
+        self.assertEqual(summary["direct"], 0)
+        self.assertEqual(sorted(summary["trains"]), ["12639", "12675", "22637"])
+
+    def test_journey_summary_separates_direct_services(self):
+        payload = {
+            "data": {
+                "segments": [
+                    {
+                        "plan": {
+                            "direct": [{"train": {"number": "20607"}}],
+                            "itineraries": [{"legs": [{"trainNumber": "12675"}]}],
+                        }
+                    }
+                ]
+            }
+        }
+        summary = probe.summarize_journey_plan(payload)
+        self.assertEqual(summary["connecting"], 1)
+        self.assertEqual(summary["direct"], 1)
+        self.assertEqual(summary["trains"], ["12675"])
+        self.assertNotIn("20607", summary["trains"])
 
     def test_run_live_probe_records_sanitized_evidence_only(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -665,10 +700,101 @@ class GenericProbeTests(unittest.TestCase):
             rows = probe.load_ledger_rows(ledger)
             self.assertEqual(rows[0]["http_status"], "200")
             self.assertEqual(rows[0]["remaining_month"], "498")
-            saved = json.load(open(evidence, encoding="utf-8"))
+            with open(evidence, encoding="utf-8") as fh:
+                saved = json.load(fh)
             self.assertNotIn("drop-me", json.dumps(saved))
             self.assertNotIn("rg_unit_test_key", json.dumps(saved))
-            self.assertEqual(saved["itinerary_count"], 0)
+            self.assertEqual(saved["connecting_itineraries"], 0)
+            self.assertEqual(saved["direct_services"], 0)
+
+
+class RedirectTests(unittest.TestCase):
+    @contextmanager
+    def _fresh_opener_no_proxy(self):
+        clean = {k: v for k, v in os.environ.items() if "proxy" not in k.lower()}
+        with patch.dict(os.environ, clean, clear=True):
+            probe._protected_opener = None
+            try:
+                yield probe._transport()
+            finally:
+                probe._protected_opener = None
+
+    def _stub_https(self, code, location, calls):
+        import email.message
+
+        def fake_https_open(self, request, timeout=None):
+            calls.append(request.full_url)
+            msg = email.message.Message()
+            msg["Location"] = location
+
+            class FakeRedirect:
+                def info(self):
+                    return msg
+
+                def read(self):
+                    return b""
+
+                def geturl(self):
+                    return request.full_url
+
+            FakeRedirect.code = code
+            FakeRedirect.msg = "redirect"
+            return FakeRedirect()
+
+        return patch.object(
+            probe.urllib.request.HTTPSHandler, "https_open", fake_https_open
+        )
+
+    def _assert_redirect_refused(self, code, location):
+        calls = []
+        with self._fresh_opener_no_proxy():
+            with self._stub_https(code, location, calls):
+                status, _, _, _ = probe.do_request(
+                    "https://api.railradar.in/v1/probe", "rg_unit_test_key"
+                )
+        self.assertEqual(status, code)
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(calls[0].startswith("https://api.railradar.in/"))
+        self.assertNotIn("evil.example.com", " ".join(calls))
+
+    def test_refuse_handler_returns_none(self):
+        handler = probe._RefuseRedirect()
+        req = probe.urllib.request.Request("https://api.railradar.in/v1/probe")
+        for code in (301, 302, 303, 307):
+            self.assertIsNone(
+                handler.redirect_request(req, None, code, "m", {}, "https://x/")
+            )
+
+    def test_301_cross_host_refused(self):
+        self._assert_redirect_refused(301, "https://evil.example.com/collect")
+
+    def test_302_cross_host_refused(self):
+        self._assert_redirect_refused(302, "https://evil.example.com/collect")
+
+    def test_same_host_redirect_refused(self):
+        self._assert_redirect_refused(302, "https://api.railradar.in/v1/other")
+
+    def test_redirect_counts_one_attempt_without_retry(self):
+        import tempfile
+
+        calls = []
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = os.path.join(tmp, "quota-ledger.csv")
+            with self._fresh_opener_no_proxy():
+                with self._stub_https(302, "https://evil.example.com/x", calls):
+                    with patch.object(probe, "ledger_path", return_value=ledger):
+                        with patch.dict(
+                            os.environ, {"RAILRADAR_API_KEY": "rg_unit_test_key"}
+                        ):
+                            rc = probe.run_live_probe(
+                                "GET", "/v1/probe", None, "redirect-test"
+                            )
+                            self.assertEqual(rc, 1)
+                            self.assertEqual(len(calls), 1)
+                            rows = probe.load_ledger_rows(ledger)
+                            self.assertEqual(len(rows), 1)
+                            self.assertEqual(rows[0]["http_status"], "302")
+                            self.assertEqual(rows[0]["succeeded"], "false")
 
 
 if __name__ == "__main__":

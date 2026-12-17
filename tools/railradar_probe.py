@@ -461,6 +461,49 @@ def extract_station_matches(payload) -> tuple[int, list[dict]]:
 ALLOWED_METHODS = ("GET", "POST")
 MAX_BODY_BYTES = 4096
 
+
+class _RefuseRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse every HTTP redirect at the transport layer.
+
+    Returning None makes the error chain raise HTTPError instead of
+    opening a follow-up request, so the Bearer credential can never be
+    forwarded to a redirect target — same host or otherwise. Callers
+    treat the 3xx exactly like any other non-2xx response: one counted
+    attempt, no second request, no retry.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_protected_opener = None
+
+
+def _transport():
+    """Opener mirroring urlopen defaults except redirects are refused.
+
+    This is the only network transport the runner may use; there is no
+    alternate unprotected urlopen path.
+    """
+    global _protected_opener
+    if _protected_opener is None:
+        opener = urllib.request.OpenerDirector()
+        for klass in (
+            urllib.request.ProxyHandler,
+            urllib.request.UnknownHandler,
+            urllib.request.HTTPHandler,
+            urllib.request.HTTPSHandler,
+            urllib.request.HTTPDefaultErrorHandler,
+            _RefuseRedirect,
+            urllib.request.FTPHandler,
+            urllib.request.FileHandler,
+            urllib.request.HTTPErrorProcessor,
+            urllib.request.DataHandler,
+        ):
+            opener.add_handler(klass())
+        _protected_opener = opener
+    return _protected_opener
+
 # Allowlisted response keys (lowercased, underscores removed) kept by the
 # sanitizer. Everything else — including unknown provider fields — is
 # dropped so raw payloads are never retained.
@@ -589,27 +632,37 @@ def _walk_train_numbers(payload) -> list[str]:
     return numbers
 
 
-def summarize_journey_plan(payload) -> tuple[int, list[str]]:
-    """Return (itinerary_count, leg_train_numbers) sanitized."""
-    itineraries: list = []
+def summarize_journey_plan(payload) -> dict:
+    """Count connecting itineraries separately from direct services.
+
+    Returns {"connecting": n, "direct": m, "trains": [...]} with sanitized
+    leg train numbers. `direct[]` entries are point-to-point trains, not
+    connecting itineraries, so the two categories are never merged into a
+    single itinerary count.
+    """
+    connecting: list = []
+    direct: list = []
     stack = [payload]
     while stack:
         node = stack.pop()
         if isinstance(node, dict):
             for key, value in node.items():
-                if _sanitize_key(key) in ("itineraries", "direct") and isinstance(value, list):
-                    itineraries.extend(v for v in value if isinstance(v, dict))
+                norm = _sanitize_key(key)
+                if norm == "itineraries" and isinstance(value, list):
+                    connecting.extend(v for v in value if isinstance(v, dict))
+                elif norm == "direct" and isinstance(value, list):
+                    direct.extend(v for v in value if isinstance(v, dict))
                 elif isinstance(value, (dict, list)):
                     stack.append(value)
         elif isinstance(node, list):
             stack.extend(v for v in node if isinstance(v, (dict, list)))
     trains: list[str] = []
-    for itinerary in itineraries[:10]:
+    for itinerary in connecting[:10]:
         for number in _walk_values(itinerary, "trainnumber")[:4]:
             text = str(number)
             if text and text not in trains:
                 trains.append(text)
-    return len(itineraries), trains[:10]
+    return {"connecting": len(connecting), "direct": len(direct), "trains": trains[:10]}
 
 
 def do_request(
@@ -638,7 +691,7 @@ def do_request(
         headers["Content-Type"] = "application/json"
     request = urllib.request.Request(url, data=data, method=method, headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
+        with _transport().open(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
             status = int(response.status)
             headers = response.headers
             raw = response.read()
@@ -772,9 +825,18 @@ def run_live_probe(
                 notes = f"stations count={count} codes={codes}"
                 extra = {"station_count": count, "station_matches": matches}
             elif kind == "journey":
-                count, trains = summarize_journey_plan(payload)
-                notes = f"itineraries={count} trains={','.join(trains) or 'none'}"
-                extra = {"itinerary_count": count, "leg_trains": trains}
+                summary = summarize_journey_plan(payload)
+                trains = summary["trains"]
+                notes = (
+                    f"connecting={summary['connecting']} "
+                    f"direct={summary['direct']} "
+                    f"trains={','.join(trains) or 'none'}"
+                )
+                extra = {
+                    "connecting_itineraries": summary["connecting"],
+                    "direct_services": summary["direct"],
+                    "leg_trains": trains,
+                }
             elif kind == "train":
                 numbers = _walk_train_numbers(payload)[:6]
                 statuses = [str(v) for v in _walk_values(payload, "status")[:2]]

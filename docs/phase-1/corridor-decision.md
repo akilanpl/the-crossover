@@ -64,11 +64,12 @@ transfer at KPD, service date 2026-12-17.**
 Evidence: `trains/between` segment results (Probes 010–011), both full
 schedules (Probes 012–013) and both live feeds (Probes 014–015). No leg was
 taken from public timetables: every train number, time and platform below was
-observed live on 2026-12-17. The journey planner independently returned 70
-itineraries across the MAS–KPD–SBC segments (Probe 008), confirming this is a
-genuine two-leg corridor, not an artificial split of a direct run
-(`direct[]` options exist per segment but the selected legs are different
-trains).
+observed live on 2026-12-17. The journey planner independently returned
+results across both MAS–KPD–SBC segments (Probe 008; live counter reported 70
+mixed direct/connecting entries, 26 retained: 19 direct + 7 connecting),
+confirming this is a genuine two-leg corridor, not an artificial split of a
+direct run (the selected legs are different trains, verified via Probes
+010–011).
 
 ## 4. Limitations carried forward
 
