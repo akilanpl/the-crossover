@@ -1,1 +1,2 @@
-attempt,timestamp_utc,endpoint,purpose,http_status,remaining_month,remaining_min,succeeded
+attempt,timestamp_utc,endpoint,purpose,http_status,trace_id,limit_month,remaining_month,limit_min,remaining_min,succeeded,notes
+1,2026-12-17T05:05:59Z,/v1/lookup/search/stations?q=Katpadi&limit=5,Phase1-Probe001 station code resolution Katpadi,200,5405290a-63ca-4946-8157-423f03f2012c,500,499,30,29,true,stations count=1 codes=KPD

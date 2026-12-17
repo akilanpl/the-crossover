@@ -1,0 +1,23 @@
+{
+  "attempt": 1,
+  "timestamp_utc": "2026-12-17T05:05:59Z",
+  "endpoint": "/v1/lookup/search/stations?q=Katpadi&limit=5",
+  "purpose": "Phase1-Probe001 station code resolution Katpadi",
+  "http_status": 200,
+  "trace_id": "5405290a-63ca-4946-8157-423f03f2012c",
+  "quota": {
+    "limit_month": "500",
+    "remaining_month": "499",
+    "limit_min": "30",
+    "remaining_min": "29"
+  },
+  "station_query": "Katpadi",
+  "station_count": 1,
+  "station_matches": [
+    {
+      "code": "KPD",
+      "name": "Katpadi Jn"
+    }
+  ],
+  "succeeded": true
+}
