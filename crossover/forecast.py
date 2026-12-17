@@ -20,8 +20,12 @@ Implements the frozen v0.8 selected-evidence rules:
   history only fills the documented prior role.
 - L2 (`L2_FRESHNESS_ESTIMATOR_V1`, implementation-owned, equations
   documented below) blends one selected live observation with the
-  historical prior using a freshness weight; uncertainty grows with age
-  and stale evidence never improves confidence.
+  historical prior using a freshness weight. Confidence never improves
+  as evidence ages (HIGH only for fresh source-timed live blends, else
+  DEGRADED); predictive sigma follows the documented blend equation and
+  is NOT guaranteed monotonic in age — it can narrow toward a tighter
+  prior — so sigma alone must never be read as a freshness signal.
+  Stale evidence falls back to the prior-only or unavailable path.
 - L3 stays disabled until the evidence gate passes (see `l3_gate_status`).
 
 No Monte Carlo joint `P(miss)` here (Phase 4+). The L3 inverse-CDF
@@ -277,19 +281,31 @@ def l2_freshness_estimate(live: DelayEstimate | None, prior: DelayProfile | None
 
     weight w = exp(-age_min / TAU); posterior mean = w*live + (1-w)*prior;
     posterior variance = w^2*sigma_live^2 + (1-w)^2*sigma_prior^2 +
-    (growth*age_hours)^2. Uncertainty grows monotonically with age, so
-    stale evidence can never improve on a fresher state. Prior-only output
-    is ESTIMATED/DEGRADED; missing both is UNAVAILABLE.
+    (growth*age_hours)^2. Confidence never improves as evidence ages
+    (HIGH only for fresh source-timed live blends with w >= 0.8, else
+    DEGRADED). Predictive sigma is NOT guaranteed monotonic in age: when
+    the prior is tighter than the live estimate, sigma narrows as weight
+    shifts to the prior. Prior-only output is ESTIMATED/DEGRADED; missing
+    both is UNAVAILABLE. Backtesting on multi-day gaps does not prove
+    live-freshness calibration.
     """
     base = {"train_role": train_role, "event": event,
             "method": L2_METHOD, "model_version": "L2",
             "estimator_version": L2_METHOD}
     prior_median = prior_sigma = None
     prior_id = ""
-    if prior is not None and prior.median_minutes is not None:
-        prior_median = float(prior.median_minutes)
-        prior_sigma = math.sqrt(max(0.0, prior.variance_minutes or 0.0))
-        prior_id = prior.profile_id
+    prior_scope_reasons: tuple = ()
+    if prior is not None:
+        # A prior scoped to another event must never be blended into this
+        # train/event estimate. It is ignored with an explicit reason;
+        # a usable live estimate still stands on its own.
+        if prior.scope.event != event:
+            prior_id = prior.profile_id
+            prior_scope_reasons = ("prior_event_mismatch",)
+        elif prior.median_minutes is not None:
+            prior_median = float(prior.median_minutes)
+            prior_sigma = math.sqrt(max(0.0, prior.variance_minutes or 0.0))
+            prior_id = prior.profile_id
     if live is None or not live.usable or live.age_minutes is None:
         if prior_median is None:
             reasons = [unavailable_reason]
@@ -297,9 +313,17 @@ def l2_freshness_estimate(live: DelayEstimate | None, prior: DelayProfile | None
                 reasons.extend(live.reasons)
             else:
                 reasons.append("no_live_estimate")
+            reasons.extend(prior_scope_reasons)
             reasons.append("no_prior")
             return DelayEstimate(usable=False, profile_id=prior_id, reasons=tuple(reasons), **base)
-        assert live is not None
+        if live is None:
+            # No live estimate at all: prior-only output carries empty
+            # observation lineage and no age. Never fabricate either.
+            return DelayEstimate(
+                usable=True, mean_minutes=prior_median, sigma_minutes=float(prior_sigma),
+                mean_provenance=Provenance.ESTIMATED, confidence=DataConfidence.DEGRADED,
+                profile_id=prior_id,
+                reasons=("prior_only", "no_live_estimate"), **base)
         return DelayEstimate(
             usable=True, mean_minutes=prior_median, sigma_minutes=float(prior_sigma),
             mean_provenance=Provenance.ESTIMATED, confidence=DataConfidence.DEGRADED,
@@ -311,7 +335,7 @@ def l2_freshness_estimate(live: DelayEstimate | None, prior: DelayProfile | None
     weight = math.exp(-live.age_minutes / L2_FRESHNESS_TAU_MINUTES)
     if prior_median is None:
         mean, sigma = float(live.mean_minutes), float(live.sigma_minutes)
-        reasons = ("live_only_no_prior",)
+        reasons = ("live_only_no_prior", *prior_scope_reasons)
     else:
         mean = weight * live.mean_minutes + (1.0 - weight) * prior_median
         sigma = math.sqrt((weight * live.sigma_minutes) ** 2

@@ -48,9 +48,14 @@ optional prior (median mₚ, sigma σₚ):
 - Posterior mean `w·mₗ + (1−w)·mₚ`; posterior variance
   `w²·σₗ² + (1−w)²·σₚ² + (4·a/60)²`.
 - Prior-only when live is unusable; UNAVAILABLE when both are missing.
-- Uncertainty grows monotonically with age, so older evidence can never
-  beat fresher evidence; confidence is HIGH only for fresh source-timed
-  live blends (w ≥ 0.8), else DEGRADED.
+- Confidence never improves as the selected live evidence ages: HIGH
+  only for fresh source-timed live blends (w ≥ 0.8), else DEGRADED.
+  Predictive sigma is NOT guaranteed monotonic in age — under the
+  implemented blend it can narrow as weight shifts from a wider live
+  estimate toward a tighter historical prior (demonstrated on the
+  corridor cohorts: L2 sigma falls as age rises from 0 to 25 minutes).
+  Sigma alone must never be read as a freshness signal, and this
+  historical backtest does not prove live-freshness calibration.
 - Trains stay independent: the function is called once per train/event.
 
 ## L3 (gated)

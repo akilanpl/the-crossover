@@ -179,6 +179,27 @@ class LedgerTests(unittest.TestCase):
         with self.assertRaises(QH.QuotaHeaderInvalid):
             ledger().restore([{"bogus": 1}])
 
+    def test_minute_balance_is_snapshot_signal_not_decremented(self):
+        # remaining_min is the provider's timestamped signal for its own
+        # clock minute. Local post-snapshot attempts decrement only the
+        # monthly view; same-minute enforcement belongs to the Phase 2
+        # atomic store, never to this ledger.
+        led = ledger()
+        led.record_snapshot(headers(rem_month=499, rem_min=5),
+                            observed_at=support.utc(6, 0))
+        led.note_local_attempt()
+        led.note_local_attempt()
+        self.assertEqual(led.latest().remaining_min, 5)
+        self.assertEqual(led.effective_remaining_month(), 497)
+        led.check_before_poll(support.utc(6, 0))
+
+    def test_zero_minute_blocks_while_month_remains(self):
+        led = ledger()
+        led.record_snapshot(headers(rem_month=499, rem_min=0),
+                            observed_at=support.utc(6, 0))
+        with self.assertRaises(QuotaExhausted):
+            led.check_before_poll(support.utc(6, 0))
+
     def test_snapshot_roundtrip(self):
         led = ledger()
         snap = led.record_snapshot(headers(), observed_at=support.utc(6, 0),

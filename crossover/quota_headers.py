@@ -10,17 +10,27 @@ Rules enforced here:
 - Headers parse case-insensitively and strictly (non-negative integers).
 - Missing, malformed, stale or contradictory snapshots fail closed for
   unattended polling: no remaining value is ever invented.
-- Every outbound attempt is still reserved atomically BEFORE sending; the
-  snapshot never replaces the store's hard-cap enforcement. Concurrent
-  workers account post-snapshot reservations locally so they cannot all
-  consume the same reported balance.
+- Every outbound attempt is still reserved atomically BEFORE sending
+  through the Phase 2 store. That store is the ONLY race-safe enforcement
+  for same-minute consumption (transactional clock-minute bucket plus
+  rolling-60s cap); this ledger must never substitute for it.
+- `remaining_min` is a timestamped provider-reported snapshot signal for
+  its own clock minute, not a durable minute balance: it is read here as
+  a zero-balance/blocking signal and a staleness input, and it is never
+  decremented for post-snapshot local attempts. Same-minute local
+  consumption is enforced by the Phase 2 atomic store, not here.
+- Post-snapshot attempts are accounted locally for the monthly balance,
+  so concurrent workers cannot all consume the same reported monthly
+  number.
 - Timeouts and valid-key error responses count as consumed attempts
   (the local reservation already counts them); only a new snapshot can
-  refresh the provider's view.
+  refresh the provider's view. Never infer a new minute's external usage
+  from a stale snapshot.
 - Zero reported remaining blocks further calls in that window.
 - A later server-reported monthly increase is recorded as a new local
   quota epoch (possible new billing cycle); no exact reset timestamp is
   claimed and no calendar-month boundary is assumed.
+- If the safe state cannot be established, fail closed.
 - The Phase 1 manual probe ledger is never read or written here.
 
 Live access stays disabled by default (`live_enabled=False` on the
@@ -274,8 +284,12 @@ class ProviderQuotaLedger:
         """Fail-closed gate for unattended polling.
 
         Requires a fresh valid snapshot with remaining balance in both
-        windows. Background work additionally stops at the soft-stop
-        fraction. Returns the snapshot the decision was based on.
+        windows. `remaining_min` is read as the provider's timestamped
+        signal for its own clock minute (zero blocks); same-minute
+        consumption races are enforced by the Phase 2 atomic store, which
+        every outbound attempt must still pass through. Background work
+        additionally stops at the soft-stop fraction. Returns the snapshot
+        the decision was based on.
         """
         instant = self._now() if now is None else ensure_utc(now, "now")
         latest = self.latest()

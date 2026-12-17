@@ -185,7 +185,7 @@ class L2Tests(unittest.TestCase):
         self.assertLess(abs(est.mean_minutes - 9.0), abs(est.mean_minutes - 24.0))
         self.assertEqual(est.estimator_version, F.L2_METHOD)
 
-    def test_uncertainty_grows_with_age(self):
+    def test_confidence_degrades_with_age(self):
         prof = profile()
         young, now = self.live(age_min=2.0)
         old_live = F.train1_l0(
@@ -198,7 +198,42 @@ class L2Tests(unittest.TestCase):
         old_est = F.l2_freshness_estimate(old_live, prof, train_role="TRAIN1",
                                           event="ARRIVAL",
                                           unavailable_reason=F.TRAIN1_UNAVAILABLE)
-        self.assertGreater(old_est.sigma_minutes, young_est.sigma_minutes)
+        self.assertEqual(young_est.confidence, DataConfidence.HIGH)
+        self.assertNotEqual(old_est.confidence, DataConfidence.HIGH)
+        self.assertEqual(young_est.observation_id, old_est.observation_id)
+
+    def test_sigma_may_narrow_toward_tighter_prior(self):
+        # Corridor-shaped case: live sigma (10.0) wider than prior sigma.
+        # Sigma is NOT monotonic in age; confidence is the freshness signal.
+        prof = profile(delays=(13, 14, 14, 14, 15))
+        young, now = self.live(age_min=2.0)
+        old_live = F.train1_l0(
+            obs(source_observed_at=support.utc(5, 0)),
+            run_key=RUN, transfer_seq=42, transfer_code="KPD", now=now)
+        young_est = F.l2_freshness_estimate(young, prof, train_role="TRAIN1",
+                                            event="ARRIVAL",
+                                            unavailable_reason=F.TRAIN1_UNAVAILABLE)
+        old_est = F.l2_freshness_estimate(old_live, prof, train_role="TRAIN1",
+                                          event="ARRIVAL",
+                                          unavailable_reason=F.TRAIN1_UNAVAILABLE)
+        self.assertLess(old_est.sigma_minutes, young_est.sigma_minutes)
+        self.assertNotEqual(old_est.confidence, DataConfidence.HIGH)
+
+    def test_freshness_equation_matches_documented_blend(self):
+        prof = profile()
+        live, _ = self.live(age_min=5.0, delay=9.0)
+        est = F.l2_freshness_estimate(live, prof, train_role="TRAIN1",
+                                      event="ARRIVAL",
+                                      unavailable_reason=F.TRAIN1_UNAVAILABLE)
+        weight = math.exp(-5.0 / F.L2_FRESHNESS_TAU_MINUTES)
+        prior_sigma = math.sqrt(prof.variance_minutes)
+        self.assertAlmostEqual(
+            est.mean_minutes, weight * 9.0 + (1.0 - weight) * prof.median_minutes)
+        self.assertAlmostEqual(
+            est.sigma_minutes,
+            math.sqrt((weight * live.sigma_minutes) ** 2
+                      + ((1.0 - weight) * prior_sigma) ** 2
+                      + (F.L2_UNCERTAINTY_GROWTH_PER_HOUR * 5.0 / 60.0) ** 2))
 
     def test_stale_never_improves_confidence(self):
         prof = profile()
@@ -221,6 +256,52 @@ class L2Tests(unittest.TestCase):
                                            event="ARRIVAL",
                                            unavailable_reason=F.TRAIN1_UNAVAILABLE)
         self.assertFalse(none_est.usable)
+
+    def test_missing_live_with_valid_prior_train1(self):
+        prof = profile()
+        est = F.l2_freshness_estimate(None, prof, train_role="TRAIN1",
+                                      event="ARRIVAL",
+                                      unavailable_reason=F.TRAIN1_UNAVAILABLE)
+        self.assertTrue(est.usable)
+        self.assertEqual(est.mean_minutes, prof.median_minutes)
+        self.assertEqual(est.mean_provenance, Provenance.ESTIMATED)
+        self.assertEqual(est.confidence, DataConfidence.DEGRADED)
+        self.assertEqual(est.profile_id, prof.profile_id)
+        self.assertEqual(est.observation_id, "")
+        self.assertIsNone(est.age_minutes)
+        self.assertIn("prior_only", est.reasons)
+        self.assertIn("no_live_estimate", est.reasons)
+        self.assertEqual(est.method, F.L2_METHOD)
+        self.assertEqual(est.estimator_version, F.L2_METHOD)
+
+    def test_missing_live_with_valid_prior_train2(self):
+        prof = profile(delays=(9, 14, 18, 20, 27), event="DEPARTURE")
+        est = F.l2_freshness_estimate(None, prof, train_role="TRAIN2",
+                                      event="DEPARTURE",
+                                      unavailable_reason=F.TRAIN2_UNAVAILABLE)
+        self.assertTrue(est.usable)
+        self.assertEqual(est.mean_minutes, prof.median_minutes)
+        self.assertEqual(est.mean_provenance, Provenance.ESTIMATED)
+        self.assertEqual(est.confidence, DataConfidence.DEGRADED)
+        self.assertEqual(est.profile_id, prof.profile_id)
+        self.assertEqual(est.observation_id, "")
+        self.assertIsNone(est.age_minutes)
+
+    def test_mismatched_prior_event_ignored_not_blended(self):
+        prof = profile(event="DEPARTURE")
+        live, _ = self.live()
+        est = F.l2_freshness_estimate(live, prof, train_role="TRAIN1",
+                                      event="ARRIVAL",
+                                      unavailable_reason=F.TRAIN1_UNAVAILABLE)
+        self.assertTrue(est.usable)
+        self.assertEqual(est.mean_minutes, live.mean_minutes)
+        self.assertIn("live_only_no_prior", est.reasons)
+        self.assertIn("prior_event_mismatch", est.reasons)
+        none_est = F.l2_freshness_estimate(None, prof, train_role="TRAIN1",
+                                           event="ARRIVAL",
+                                           unavailable_reason=F.TRAIN1_UNAVAILABLE)
+        self.assertFalse(none_est.usable)
+        self.assertIn("prior_event_mismatch", none_est.reasons)
 
     def test_trains_independent(self):
         live, _ = self.live()

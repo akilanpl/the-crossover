@@ -79,6 +79,52 @@ class LeakageTests(unittest.TestCase):
         self.assertEqual(result["n_targets"], 12)
 
 
+class ScopeTests(unittest.TestCase):
+    def test_earliest_visit_sequence_survives(self):
+        records = cohort(n=10) + [B.BacktestRecord(
+            train_number="12243", service_date=dt.date(2026, 11, 5),
+            stop_sequence=9, event="ARRIVAL", delay_minutes=99)]
+        targets, folded = B.fold_targets(records, "ARRIVAL")
+        by_date = {t.service_date: t for t in targets}
+        self.assertEqual(by_date[dt.date(2026, 11, 5)].stop_sequence, 2)
+        self.assertEqual(folded, 1)
+
+    def test_mismatched_scope_excluded_not_relabelled(self):
+        records = cohort(n=10)
+        records += [B.BacktestRecord(
+            train_number="12243", service_date=dt.date(2026, 11, 20 + i),
+            stop_sequence=1, event="ARRIVAL", delay_minutes=50)
+            for i in range(4)]
+        result = B.run_backtest(records, train_number="12243",
+                                event="ARRIVAL", station_code="KPD",
+                                stop_sequence=2, min_train_runs=6,
+                                test_window=2)
+        self.assertEqual(result["n_scope_mismatched_excluded"], 4)
+        self.assertEqual(result["n_targets"], 10)
+        # The seq-1 delays (50) never enter the seq-2 profile metrics.
+        for split in result["splits"]:
+            self.assertLess(
+                split["method_metrics"]["L1_HISTORICAL_EMPIRICAL_V1"]["mae_median"],
+                20.0)
+
+    def test_all_mismatched_raises(self):
+        records = [B.BacktestRecord(
+            train_number="12243", service_date=dt.date(2026, 11, d),
+            stop_sequence=7, event="ARRIVAL", delay_minutes=10)
+            for d in range(1, 12)]
+        with self.assertRaises(B.BacktestError):
+            B.run_backtest(records, train_number="12243",
+                           event="ARRIVAL", station_code="KPD",
+                           stop_sequence=2)
+
+    def test_non_integer_sequence_rejected(self):
+        with self.assertRaises(ValueError):
+            B.BacktestRecord(train_number="12243",
+                             service_date=dt.date(2026, 11, 1),
+                             stop_sequence=True, event="ARRIVAL",
+                             delay_minutes=10)
+
+
 class MetricTests(unittest.TestCase):
     def test_pinball_and_coverage(self):
         metrics = B.quantile_metrics([10, 20, 30], [8, 18, 28],

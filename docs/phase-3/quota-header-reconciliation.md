@@ -16,8 +16,16 @@ No live calls were made; all behaviour is covered by mocked tests
   start (never a calendar month); any request on a valid active key
   counts, including timeouts and valid-key errors (the atomic reservation
   already counts them; only a fresh snapshot refreshes the view).
-- Per-minute enforcement uses the provider's clock-minute limit
-  (documented Free/Hobby: 30/min), configurable and reconcilable.
+- Per-minute decisions use the provider's timestamped `remaining_min`
+  snapshot signal for its own clock minute (documented Free/Hobby:
+  30/min), configurable and reconcilable. A zero minute signal blocks;
+  a stale snapshot fails closed. This ledger never decrements the minute
+  signal for local attempts and must never be read as a durable
+  15-minute minute balance. Race-safe same-minute enforcement belongs
+  solely to the Phase 2 atomic store (transactional clock-minute bucket
+  plus rolling-60s cap), which every outbound attempt must still pass
+  through. Never infer a new minute's external usage from a stale
+  snapshot.
 
 ## Ledger behaviour
 
@@ -31,8 +39,9 @@ No live calls were made; all behaviour is covered by mocked tests
   remaining in either window blocks. Background priority additionally
   stops at the 80% soft-stop fraction; imminent journeys are preserved.
 - Every locally reserved attempt after the latest snapshot decrements the
-  effective remaining balance, so concurrent workers cannot all consume
-  the same reported number. A 429 with valid headers refreshes the
+  effective remaining monthly balance, so concurrent workers cannot all
+  consume the same reported monthly number. (Same-minute consumption is
+  enforced by the Phase 2 atomic store, not by this ledger.) A 429 with valid headers refreshes the
   snapshot (typically to zero, which then blocks); a timeout without
   headers only increments local accounting.
 - Restart recovery rebuilds from exported snapshot records with an

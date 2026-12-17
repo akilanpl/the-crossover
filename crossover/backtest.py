@@ -14,6 +14,9 @@ Non-negotiable guards, all tested:
   cutoff and eligible input lineage are attached to every prediction.
 - Duplicate station visits never leak across partitions: targets fold to
   the earliest visit per (train, date) and the fold count is reported.
+- Scope consistency: the folded target keeps its selected stop sequence;
+  targets outside the requested scope are excluded with an explicit
+  count, never relabelled into the profile.
 - No Phase 4 transfer distributions or joint Monte Carlo here.
 
 Metrics: MAE of median forecasts, mean pinball loss per quantile,
@@ -63,6 +66,9 @@ class BacktestRecord:
             raise ValueError("service_date must be a date")
         if isinstance(self.delay_minutes, bool):
             raise ValueError("delay must be an integer")
+        if isinstance(self.stop_sequence, bool) or not isinstance(
+                self.stop_sequence, int):
+            raise ValueError("stop sequence must be an integer")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -71,6 +77,7 @@ class FoldedTarget:
     service_date: dt.date
     event: str
     delay_minutes: int
+    stop_sequence: int
     n_visits_folded: int
 
 
@@ -86,7 +93,7 @@ def fold_targets(records: list[BacktestRecord], event: str) -> tuple[list[Folded
     for (train, date), visits in sorted(groups.items()):
         visits.sort(key=lambda v: v.stop_sequence)
         targets.append(FoldedTarget(train, date, event, visits[0].delay_minutes,
-                                    len(visits)))
+                                    visits[0].stop_sequence, len(visits)))
         folded += len(visits) - 1
     return targets, folded
 
@@ -144,8 +151,11 @@ class SplitResult:
 def _profile_for(train_number: str, event: str, station: str, seq: int,
                  train_dates: list[dt.date],
                  by_date: dict) -> DelayProfile | None:
+    # Each target carries its own selected stop sequence; build_profile
+    # rejects any sample outside the requested scope, so a mislabelled
+    # visit can never silently enter this profile.
     samples = [DelaySample(train_number=train_number, station_code=station,
-                           stop_sequence=seq, event=event,
+                           stop_sequence=t.stop_sequence, event=event,
                            service_date=date, delay_minutes=t.delay_minutes,
                            reported=True, run_quality=None)
                for date in train_dates for t in by_date.get(date, [])]
@@ -171,6 +181,12 @@ def run_backtest(records: list[BacktestRecord], *, train_number: str,
     del l2_tau_unused
     targets, folded = fold_targets(records, event)
     targets = [t for t in targets if t.train_number == train_number]
+    # Scope consistency: a target whose earliest visit is not at the
+    # requested stop sequence is excluded and counted, never relabelled
+    # into this profile's scope.
+    in_scope = [t for t in targets if t.stop_sequence == stop_sequence]
+    n_scope_mismatched = len(targets) - len(in_scope)
+    targets = in_scope
     if not targets:
         raise BacktestError("no targets for this train/event cohort")
     dates = sorted({t.service_date for t in targets})
@@ -239,6 +255,7 @@ def run_backtest(records: list[BacktestRecord], *, train_number: str,
         "station_code": station_code,
         "n_targets": len(targets),
         "n_duplicate_visits_folded": folded,
+        "n_scope_mismatched_excluded": n_scope_mismatched,
         "min_train_runs": min_train_runs,
         "test_window": test_window,
         "l3_gate": {"enabled": l3_gate_status(len(targets)).enabled,
