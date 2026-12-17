@@ -1,0 +1,62 @@
+{
+  "_comment": "SYNTHETIC fixture. Every value below is fabricated for adapter development and MUST NOT be treated as provider data. Provenance is SYNTHETIC by construction. Shape follows the documented GET /v1/trains/{number}/live envelope (see docs/phase-1/provider-research.md); field names beyond the documented example are placeholders to be corrected against the first live probe.",
+  "provenance": "SYNTHETIC",
+  "request": {
+    "method": "GET",
+    "path": "/v1/trains/20607/live",
+    "note": "Train number is illustrative only, not a corridor selection."
+  },
+  "response": {
+    "success": true,
+    "data": {
+      "trainNumber": "20607",
+      "trainName": "SYNTHETIC Example Express",
+      "startDate": "2026-12-17",
+      "lastUpdatedAt": "2026-12-17T10:00:00+05:30",
+      "status": "running",
+      "isLive": true,
+      "trackingMode": "real-time",
+      "previousHalt": {"stationCode": "SYN1", "stationName": "Synthetic Halt One", "sequence": 4, "distance": 120.5},
+      "nextHalt": {"stationCode": "SYN2", "stationName": "Synthetic Halt Two", "sequence": 6, "distance": 210.0},
+      "delayMinutes": 18,
+      "currentLocation": {
+        "stationCode": "SYN1",
+        "stationName": "Synthetic Halt One",
+        "sequence": 5,
+        "status": "between-stations",
+        "isHalt": false,
+        "distanceFromOriginKm": 150.2,
+        "distanceFromLastStationKm": 29.7,
+        "speedKmh": 82,
+        "delayMinutes": 18
+      },
+      "route": [
+        {
+          "sequence": 6,
+          "stationCode": "SYN2",
+          "stationName": "Synthetic Halt Two",
+          "isHalt": true,
+          "status": "upcoming",
+          "scheduledArrival": "2026-12-17T11:30:00+05:30",
+          "arrivalDay": 1,
+          "scheduledDeparture": "2026-12-17T11:35:00+05:30",
+          "departureDay": 1,
+          "actualArrival": null,
+          "actualDeparture": null,
+          "provenance": "scheduled",
+          "delayArrival": null,
+          "delayDeparture": null,
+          "platform": "2",
+          "distance": 210.0
+        }
+      ],
+      "exceptions": []
+    },
+    "meta": {
+      "traceId": "synthetic-trace-id",
+      "timestamp": "2026-12-17T10:00:30+05:30",
+      "executionTime": 21,
+      "source": "synthetic"
+    }
+  }
+}
