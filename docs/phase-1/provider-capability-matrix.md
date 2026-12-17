@@ -1,6 +1,8 @@
 # Phase 1 — RailRadar capability matrix
 
-Status: documentation-derived only (no key; every row needs live confirmation).
+Status: partially live-confirmed. Probe 001 (2026-12-17, attempt 1/30) verified
+station code resolution and the four quota headers; every other row still needs
+live confirmation.
 Legend: LIVE = observed live value · ESTIMATED = derived/carried value ·
 UNAVAILABLE = no documented source (spec fallback applies).
 
@@ -32,7 +34,7 @@ UNAVAILABLE = no documented source (spec fallback applies).
 
 | Required field | Endpoint | Notes |
 |---|---|---|
-| Station code resolution | `/lookup/search/stations` | `q` + `limit`; authoritative; no codes assumed until confirmed here |
+| Station code resolution | `/lookup/search/stations` | `q` + `limit`; authoritative — LIVE-confirmed by Probe 001: `q=Katpadi&limit=5` → HTTP 200, count 1, `KPD` / `Katpadi Jn` (trace `5405290a-63ca-4946-8157-423f03f2012c`; sanitized record in `probe-001-stations-katpadi.json`) |
 | Trains serving a transfer | `stations/{code}/trains` | Scheduled arrival/departure per train; `stopType` incl. origin/pass-through |
 | Direct services | `trains/between/{from}/{to}` | Date/type/category filters; `live=true` enrichment; `count: 0` when none |
 | Connecting itineraries | `POST /v1/journeys/plan` | 2–6 stops, transfers, `minTransferMinutes`; fail-soft segments |
@@ -42,7 +44,7 @@ UNAVAILABLE = no documented source (spec fallback applies).
 
 | Behavior | Evidence | Design impact |
 |---|---|---|
-| Monthly + per-minute limits with headers | Rate-limits page; four `X-RateLimit-*` headers incl. on 429 | Quota manager reads headers; 100/month planning floor until verified |
+| Monthly + per-minute limits with headers | Rate-limits page; four `X-RateLimit-*` headers incl. on 429 — LIVE-confirmed by Probe 001: `Limit-Month: 500`, `Remaining-Month: 499`, `Limit-Min: 30`, `Remaining-Min: 29` (supports 500/30 over the 100/10 quickstart figure for this key's billing period) | Quota manager reads headers; 500/month + 30/min observed, billing-period reset date still missing from dashboard |
 | Every valid-key request counts regardless of status; 401/403 exempt | Rate-limits "What counts" | Count attempts client-side, including failures |
 | 429 counts but is invisible in dashboard logs | Quickstart | Client ledger is the source of truth, not the dashboard |
 | Billing-period (not calendar) month | Rate-limits page | Record reset date from dashboard once keyed |
@@ -58,5 +60,5 @@ UNAVAILABLE = no documented source (spec fallback applies).
 6. `authoritative=true` quota cost and freshness effect.
 7. Exception object schema (per-run `exceptions[]` entries).
 8. `delayMinutes` semantics at origin/destination/not-started runs.
-9. Rate-limit header values (limit + reset date) on first response.
+9. Rate-limit header values — PARTIALLY CONFIRMED by Probe 001 (500/30 observed); reset date still missing (record from dashboard).
 10. Delay-report coverage for chosen trains (empty vs populated `route[]`).

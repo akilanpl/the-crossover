@@ -27,3 +27,6 @@ htmlcov/
 .DS_Store
 .idea/
 .vscode/
+
+# Phase 1 probe runtime lock (process coordination; never commit)
+docs/phase-1/*.lock

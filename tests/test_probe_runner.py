@@ -32,9 +32,38 @@ class ProbeRunnerTests(unittest.TestCase):
         )
 
     def test_next_attempt_counts_existing_rows(self):
-        rows = [{"attempt": "1"}, {"attempt": "2"}, {"attempt": "bogus"}]
+        rows = [{"attempt": "1"}, {"attempt": "2"}]
         self.assertEqual(probe.next_attempt_number(rows), 3)
         self.assertEqual(probe.next_attempt_number([]), 1)
+
+    def test_load_rejects_bogus_attempt_without_touching_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = os.path.join(tmp, "quota-ledger.csv")
+            with open(ledger, "w", newline="", encoding="utf-8") as fh:
+                writer = csv.DictWriter(fh, fieldnames=probe.LEDGER_COLUMNS)
+                writer.writeheader()
+                writer.writerow(
+                    {
+                        "attempt": "bogus",
+                        "timestamp_utc": "2026-12-17T00:00:00Z",
+                        "endpoint": "/v1/probe",
+                        "purpose": "corrupt",
+                        "http_status": "200",
+                        "trace_id": "",
+                        "limit_month": "",
+                        "remaining_month": "",
+                        "limit_min": "",
+                        "remaining_min": "",
+                        "succeeded": "true",
+                        "notes": "",
+                    }
+                )
+            with open(ledger, "rb") as fh:
+                before = fh.read()
+            with self.assertRaises(SystemExit):
+                probe.load_ledger_rows(ledger)
+            with open(ledger, "rb") as fh:
+                self.assertEqual(fh.read(), before)
 
     def test_quota_budget_enforced_before_network(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -162,6 +191,308 @@ class ProbeRunnerTests(unittest.TestCase):
             self.assertNotIn("drop-me", blob)
             self.assertNotIn("rg_unit_test_key", blob)
             self.assertNotIn("raw", blob.split("station_matches")[0])
+
+
+class HostPinningTests(unittest.TestCase):
+    def _assert_rejected_before_network(self, url):
+        with patch.object(
+            probe.urllib.request, "urlopen", side_effect=AssertionError("network used")
+        ):
+            with self.assertRaises(SystemExit):
+                probe.do_request(url, "rg_unit_test_key")
+
+    def test_http_scheme_rejected(self):
+        self._assert_rejected_before_network(
+            "http://api.railradar.in/v1/lookup/search/stations?q=x&limit=1"
+        )
+
+    def test_alternate_host_rejected(self):
+        self._assert_rejected_before_network("https://evil.example.com/v1/probe")
+
+    def test_suffix_trick_host_rejected(self):
+        self._assert_rejected_before_network("https://api.railradar.in.evil.com/v1/probe")
+
+    def test_userinfo_rejected(self):
+        self._assert_rejected_before_network("https://user:pass@api.railradar.in/v1/probe")
+
+    def test_unexpected_ports_rejected(self):
+        self._assert_rejected_before_network("https://api.railradar.in:8443/v1/probe")
+        self._assert_rejected_before_network("https://api.railradar.in:80/v1/probe")
+
+    def test_pinned_host_accepted(self):
+        parts = probe.validate_request_url("https://api.railradar.in/v1/probe")
+        self.assertEqual(parts.hostname, "api.railradar.in")
+        parts = probe.validate_request_url("https://api.railradar.in:443/v1/probe")
+        self.assertEqual(parts.port, 443)
+
+    def test_evil_base_url_override_rejected_before_network(self):
+        with patch.object(
+            probe.urllib.request, "urlopen", side_effect=AssertionError("network used")
+        ):
+            with patch.dict(
+                os.environ, {"RAILRADAR_API_BASE_URL": "https://evil.example.com"}
+            ):
+                with self.assertRaises(SystemExit):
+                    probe.build_station_search_url("Katpadi", 5)
+
+    def test_http_base_url_override_rejected(self):
+        with patch.dict(
+            os.environ, {"RAILRADAR_API_BASE_URL": "http://api.railradar.in"}
+        ):
+            with self.assertRaises(SystemExit):
+                probe.resolve_base_url()
+
+    def test_exact_base_url_override_accepted(self):
+        with patch.dict(
+            os.environ, {"RAILRADAR_API_BASE_URL": "https://api.railradar.in"}
+        ):
+            self.assertEqual(probe.resolve_base_url(), "https://api.railradar.in")
+
+
+class LedgerValidationTests(unittest.TestCase):
+    def _write_ledger(self, path, header, rows):
+        with open(path, "w", newline="", encoding="utf-8") as fh:
+            fh.write(",".join(header) + "\n")
+            for row in rows:
+                fh.write(",".join(row) + "\n")
+
+    def _valid_row(self, attempt):
+        return [
+            str(attempt),
+            "2026-12-17T00:00:00Z",
+            "/v1/probe",
+            "test",
+            "200",
+            "",
+            "500",
+            "499",
+            "30",
+            "29",
+            "true",
+            "",
+        ]
+
+    def _assert_untouched_and_rejected(self, ledger):
+        with open(ledger, "rb") as fh:
+            before = fh.read()
+        with self.assertRaises(SystemExit):
+            probe.load_ledger_rows(ledger)
+        with self.assertRaises(SystemExit):
+            probe.reserve_attempt(ledger, "/v1/probe", "test")
+        with open(ledger, "rb") as fh:
+            self.assertEqual(fh.read(), before)
+
+    def test_legacy_header_rejected_without_rewrite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = os.path.join(tmp, "quota-ledger.csv")
+            self._write_ledger(
+                ledger,
+                ["attempt", "timestamp_utc", "endpoint", "purpose", "http_status",
+                 "remaining_month", "remaining_min", "succeeded"],
+                [["1", "2026-12-17T00:00:00Z", "/v1/p", "t", "200", "99", "9", "true"]],
+            )
+            self._assert_untouched_and_rejected(ledger)
+
+    def test_duplicate_attempt_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = os.path.join(tmp, "quota-ledger.csv")
+            self._write_ledger(
+                ledger, probe.LEDGER_COLUMNS, [self._valid_row(1), self._valid_row(1)]
+            )
+            self._assert_untouched_and_rejected(ledger)
+
+    def test_ragged_row_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = os.path.join(tmp, "quota-ledger.csv")
+            self._write_ledger(
+                ledger, probe.LEDGER_COLUMNS, [self._valid_row(1)[:-3]]
+            )
+            self._assert_untouched_and_rejected(ledger)
+
+    def test_missing_file_initializes_header_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = os.path.join(tmp, "quota-ledger.csv")
+            rows = probe.load_ledger_rows(ledger)
+            self.assertEqual(rows, [])
+            with open(ledger, newline="", encoding="utf-8") as fh:
+                self.assertEqual(
+                    list(csv.reader(fh))[0], probe.LEDGER_COLUMNS
+                )
+
+
+class LockingTests(unittest.TestCase):
+    def test_lock_is_exclusive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = os.path.join(tmp, "quota-ledger.csv")
+            with probe.hold_ledger_lock(ledger, timeout=5):
+                with self.assertRaises(SystemExit):
+                    with probe.hold_ledger_lock(ledger, timeout=0.2):
+                        pass
+
+    def test_concurrent_reservations_get_unique_attempts(self):
+        import threading
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = os.path.join(tmp, "quota-ledger.csv")
+            probe.load_ledger_rows(ledger)
+            results, errors = [], []
+
+            def worker():
+                try:
+                    results.append(probe.reserve_attempt(ledger, "/v1/probe", "t")[0])
+                except Exception as exc:  # noqa: BLE001 - collected for assertion
+                    errors.append(exc)
+
+            threads = [threading.Thread(target=worker) for _ in range(8)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+            self.assertEqual(errors, [])
+            self.assertEqual(sorted(results), list(range(1, 9)))
+
+    def test_concurrent_probes_serialize_network(self):
+        import threading
+        import time
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = os.path.join(tmp, "quota-ledger.csv")
+            headers = {
+                "X-RateLimit-Limit-Month": "500",
+                "X-RateLimit-Remaining-Month": "499",
+                "X-RateLimit-Limit-Min": "30",
+                "X-RateLimit-Remaining-Min": "29",
+            }
+            state = {"in_flight": 0, "max_in_flight": 0}
+            guard = threading.Lock()
+
+            def fake_do_request(url, api_key):
+                with guard:
+                    state["in_flight"] += 1
+                    state["max_in_flight"] = max(
+                        state["max_in_flight"], state["in_flight"]
+                    )
+                time.sleep(0.05)
+                with guard:
+                    state["in_flight"] -= 1
+                payload = {"data": [], "meta": {"traceId": "t"}}
+                return 200, headers, payload, b"{}"
+
+            with patch.object(probe, "ledger_path", return_value=ledger):
+                with patch.object(probe, "do_request", side_effect=fake_do_request):
+                    with patch.dict(os.environ, {"RAILRADAR_API_KEY": "rg_unit_test_key"}):
+                        threads = [
+                            threading.Thread(
+                                target=probe.run_station_search,
+                                args=("Katpadi", 5, "concurrency-test"),
+                            )
+                            for _ in range(3)
+                        ]
+                        for thread in threads:
+                            thread.start()
+                        for thread in threads:
+                            thread.join()
+            self.assertEqual(state["max_in_flight"], 1)
+            attempts = sorted(
+                int(r["attempt"]) for r in probe.load_ledger_rows(ledger)
+            )
+            self.assertEqual(attempts, [1, 2, 3])
+
+
+class TransportErrorTests(unittest.TestCase):
+    def _run_with_failure(self, failure):
+        import urllib.error
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = os.path.join(tmp, "quota-ledger.csv")
+            with patch.object(probe, "ledger_path", return_value=ledger):
+                with patch.object(probe, "do_request", side_effect=failure):
+                    with patch.dict(os.environ, {"RAILRADAR_API_KEY": "rg_unit_test_key"}):
+                        rc = probe.run_station_search("Katpadi", 5, "failure-test")
+            rows = probe.load_ledger_rows(ledger)
+            return rc, rows
+
+    def test_url_error_finalizes_attempt_as_counted(self):
+        import urllib.error
+
+        rc, rows = self._run_with_failure(
+            urllib.error.URLError("connection refused")
+        )
+        self.assertEqual(rc, 1)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["http_status"], "REQUEST_FAILED")
+        self.assertEqual(rows[0]["succeeded"], "false")
+        self.assertNotEqual(rows[0]["attempt"], "RESERVED")
+
+    def test_timeout_finalizes_and_releases_lock(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = os.path.join(tmp, "quota-ledger.csv")
+            with patch.object(probe, "ledger_path", return_value=ledger):
+                with patch.object(
+                    probe, "do_request", side_effect=TimeoutError("timed out")
+                ):
+                    with patch.dict(os.environ, {"RAILRADAR_API_KEY": "rg_unit_test_key"}):
+                        rc = probe.run_station_search("Katpadi", 5, "failure-test")
+            self.assertEqual(rc, 1)
+            rows = probe.load_ledger_rows(ledger)
+            self.assertEqual(rows[0]["http_status"], "REQUEST_FAILED")
+            # The lock must be free again for the next invocation.
+            with probe.hold_ledger_lock(ledger, timeout=5):
+                self.assertEqual(len(probe.load_ledger_rows(ledger)), 1)
+
+    def test_http_429_finalizes_with_quota_headers(self):
+        import urllib.error
+
+        body = b'{"success":false,"error":{"code":"TOO_MANY_REQUESTS"}}'
+        headers = {
+            "X-RateLimit-Limit-Month": "500",
+            "X-RateLimit-Remaining-Month": "0",
+            "X-RateLimit-Limit-Min": "30",
+            "X-RateLimit-Remaining-Min": "0",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = os.path.join(tmp, "quota-ledger.csv")
+
+            def fake_do_request(url, api_key):
+                return 429, headers, {"error": {"code": "TOO_MANY_REQUESTS"}}, body
+
+            with patch.object(probe, "ledger_path", return_value=ledger):
+                with patch.object(probe, "do_request", side_effect=fake_do_request):
+                    with patch.dict(os.environ, {"RAILRADAR_API_KEY": "rg_unit_test_key"}):
+                        rc = probe.run_station_search("Katpadi", 5, "rate-limit-test")
+            self.assertEqual(rc, 1)
+            rows = probe.load_ledger_rows(ledger)
+            self.assertEqual(rows[0]["http_status"], "429")
+            self.assertEqual(rows[0]["remaining_month"], "0")
+            self.assertEqual(rows[0]["succeeded"], "false")
+
+
+class AtomicWriteTests(unittest.TestCase):
+    def test_finalize_replaces_atomically_and_preserves_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = os.path.join(tmp, "quota-ledger.csv")
+            attempt, _ = probe.reserve_attempt(ledger, "/v1/a", "first")
+            probe.reserve_attempt(ledger, "/v1/b", "second")
+            replaced = {}
+
+            real_replace = os.replace
+
+            def spy_replace(src, dst):
+                replaced["src"] = src
+                replaced["dst"] = dst
+                self.assertTrue(src.startswith(dst + ".tmp."))
+                self.assertEqual(os.path.dirname(src), os.path.dirname(dst))
+                return real_replace(src, dst)
+
+            with patch.object(probe.os, "replace", side_effect=spy_replace):
+                probe.finalize_attempt(
+                    ledger, attempt, "200", "t", {}, True, "ok"
+                )
+            self.assertEqual(replaced["dst"], ledger)
+            rows = probe.load_ledger_rows(ledger)
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(rows[0]["http_status"], "200")
+            self.assertEqual(rows[1]["http_status"], "RESERVED")
 
 
 if __name__ == "__main__":
