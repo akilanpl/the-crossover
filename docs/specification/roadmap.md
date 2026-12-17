@@ -23,7 +23,9 @@ authoritative for product and domain behavior.
   independent re-review tracked in the Phase 0 gate).
 - **Phase 1:** INDEPENDENTLY ACCEPTED at `d22c65e` (corridor MAS → KPD → SBC,
   pair 12243 → 12639 verified live; 15/30 probe attempts spent).
-- **Phase 2:** IN DEVELOPMENT (this roadmap revision enables it).
+- **Phase 2:** TECHNICALLY ACCEPTED at `8b61059` (final fix-and-retest;
+  external gates A–C remain open and Phase 2 is not fully closed).
+- **Phase 3:** IN DEVELOPMENT (this roadmap revision enables it).
 
 ## Phase details
 
@@ -61,6 +63,14 @@ Gate: backtest works on held-out train runs with sparse data reported;
 Train 1 model beats the baseline on held-out runs or the project remains L2;
 requires a permitted historical source (retention grant or approved
 alternative) before provider-derived training history is stored.
+Owner-approved continuation boundaries for this build: response-aware quota
+reconciliation stays offline with live access disabled; local experimental
+delay-profile construction and backtesting may use the already-audited
+`pjay-in/indian-railways-delays` `2026-10-10_` pinned configuration only;
+raw files stay in git-ignored local storage and only aggregate profiles may
+leave it. Commercial/provider rights and upstream NTES licensing remain
+unresolved — this approval is a bounded internal experiment, not clearance
+for production retention, redistribution, commercial use or model release.
 
 ### Phase 4 — Passenger transfer modelling & probabilistic risk (original 6 + 8 + calibration from 9)
 

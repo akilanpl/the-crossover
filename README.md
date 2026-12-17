@@ -8,7 +8,8 @@ The project follows the consolidated Phase 0–6 roadmap (see `docs/specificatio
 
 - **Phase 0 (specification):** frozen at baseline **v0.8**. The frozen specifications live under `docs/specification/` and `docs/adr/`.
 - **Phase 1 (data feasibility and corridor validation):** independently accepted at `d22c65e`. Evidence lands under `docs/phase-1/`.
-- **Phase 2 (data platform and deterministic railway core):** in development. Application code is now being introduced under `crossover/`.
+- **Phase 2 (data platform and deterministic railway core):** technically accepted at `8b61059` (final fix-and-retest: atomic quota, retryable fan-out, persistent default-deny; external gates A–C remain open). Application code lives under `crossover/`.
+- **Phase 3 (train intelligence and forecasting):** in progress. Forecast modules (`quota_headers`, `history`, `profiles`, `forecast`, `backtest`) extend the Phase 2 core; see `docs/phase-3/`.
 - Development is fixture-first and quota-aware: every behavior is reproducible from checked-in fixtures without live provider calls.
 
 ## Repository layout
