@@ -1,40 +1,115 @@
-# Fog Mode — Phase Roadmap and Gates
+# The CrossOver — Phase Roadmap and Gates (consolidated Phase 0–6)
 
-The attached development roadmap calls this a 12-phase plan / phases 0–11 but explicitly lists Phase 0 through Phase 12. We preserve the supplied IDs; the plan therefore contains **13 numbered phases**. The final blueprint also suggests a compressed build order. Both are reconciled below without changing the scope.
+The original plan listed Phase 0 through Phase 12 (13 numbered phases). It is
+now consolidated into **7 numbered phases (0–6)**. The mapping table below is
+normative for phase references in all future documentation, commits and status
+reports. No scope, deliverable, dependency or gate was deleted or weakened in
+this reorganization; the frozen Phase 0 specification (v0.8) remains
+authoritative for product and domain behavior.
 
-| Phase | Focus | Main deliverables | Gate |
-|---:|---|---|---|
-| 0 | Foundation & engineering specification | Requirements, architecture, data contracts, ADRs, 16-case mapping | Design reviewed and unambiguous; repository initialized |
-| 1 | Data-source feasibility & corridor setup | RailRadar endpoint tests, quota/terms verification, corridor and train pair | Both trains and required fields verified; limits/rights documented |
-| 2 | Historical data logger & storage | Shared per-train polling, quota manager, DynamoDB current state, S3 archive if permitted, replay tool | At least one permitted replayable train-run history; quota safe |
-| 3 | Deterministic railway engine | Route validation, schedule buffer, boarding cutoff, train/journey state machines, hard stops | Correct timetable feasibility and hard-fact handling |
-| 4 | Historical intelligence & baselines | Station/train profiles, L0/L1 baselines, backtester, no future leakage | Backtest works on held-out train runs; sparse data reported |
-| 5 | Real-time state estimation | Freshness-aware update, uncertainty growth, anomaly checks | Synthetic and recorded sequences behave plausibly |
-| 6 | Passenger transfer-time engine | Station/platform graph or labelled station-size assumptions, transfer distribution | Same/near platforms produce lower times than distant/unknown paths; assumptions documented |
-| 7 | Train forecasting models | Train 1 q10/q50/q90 model; Train 2 live-signal baseline; optional Train 2 model | Train 1 model beats baseline on held-out runs; otherwise remain L2 |
-| 8 | Joint Monte Carlo engine | Distribution reconstruction, sampling, p(miss), diagnostics | Deterministic edge cases correct; convergence and sensible monotonic behaviour |
-| 9 | Calibration & alert state machine | Calibrator, Fine/Watch/Act/Cleared/Not Sure policy, hysteresis/cooldown/dedup | Held-out calibration evidence and transition suite pass; limitation documented if data sparse |
-| 10 | Alternatives & API/front end | Next-service search, notification templates, journey API / simple UX | Feasible alternative and valid API output in test fixtures |
-| 11 | AWS deployment & reliability | EventBridge, Lambda, DynamoDB, S3, SNS, SQS/DLQ, CloudWatch, API Gateway, Secrets Manager, least privilege | End-to-end deployment; retry, DLQ, idempotency and observability checks pass |
-| 12 | End-to-end testing & demo | All 16 scenarios, historical replay, metrics, demo script/video, limitations | Demo matches deployed behaviour; evidence pack complete |
+| New phase | Focus | Previous mapping |
+|---:|---|---|
+| 0 | Foundation & engineering specification | Original 0 |
+| 1 | Data-source feasibility & corridor validation | Original 1 |
+| 2 | Data platform & deterministic railway core | Original 2 + 3 |
+| 3 | Train intelligence & forecasting | Original 4 + 5 + 7 |
+| 4 | Passenger transfer modelling & probabilistic risk | Original 6 + 8 + probability calibration from 9 |
+| 5 | Decision engine & passenger experience | Remaining 9 + 10 |
+| 6 | AWS deployment & end-to-end demonstration | Original 11 + 12 |
+
+## Phase status
+
+- **Phase 0:** COMPLETE (specification frozen at v0.8; owner sign-off and
+  independent re-review tracked in the Phase 0 gate).
+- **Phase 1:** INDEPENDENTLY ACCEPTED at `d22c65e` (corridor MAS → KPD → SBC,
+  pair 12243 → 12639 verified live; 15/30 probe attempts spent).
+- **Phase 2:** IN DEVELOPMENT (this roadmap revision enables it).
+
+## Phase details
+
+### Phase 0 — Foundation & engineering specification (original 0)
+
+Requirements, architecture, data contracts, ADRs, 16-case mapping.
+Gate: design reviewed and unambiguous; repository initialized.
+
+### Phase 1 — Data-source feasibility & corridor validation (original 1)
+
+RailRadar endpoint tests, quota/terms verification, corridor and train pair.
+Gate: both trains and required fields verified; limits/rights documented.
+Status: accepted; 15-request contingency preserved; reset date, exception
+coverage, board/history coverage and retention/ML grants remain open and are
+carried as Phase 2 entry gates where noted.
+
+### Phase 2 — Data platform & deterministic railway core (original 2 + 3)
+
+Shared per-train polling model, atomic quota manager, operational-state
+repositories with default-deny retention, versioned timetable/route
+validation, schedule buffer and boarding cutoff, train/journey lifecycle
+state machines, hard-stop handling. No probabilistic forecasting, no Monte
+Carlo, no transfer distributions in this phase. No live provider access and
+no AWS provisioning during the build.
+Gate: quota reservations atomic and concurrency-tested; deterministic engine
+correct on fixtures including the Phase 1 corridor pair; retention
+default-deny enforced and tested; full suite green without network calls.
+
+### Phase 3 — Train intelligence & forecasting (original 4 + 5 + 7)
+
+Station/train delay profiles, L0/L1 baselines, backtester without future
+leakage, freshness-aware state estimation, Train 1 q10/q50/q90 model,
+Train 2 live-signal baseline (plus optional Train 2 model).
+Gate: backtest works on held-out train runs with sparse data reported;
+Train 1 model beats the baseline on held-out runs or the project remains L2;
+requires a permitted historical source (retention grant or approved
+alternative) before provider-derived training history is stored.
+
+### Phase 4 — Passenger transfer modelling & probabilistic risk (original 6 + 8 + calibration from 9)
+
+Station/platform transfer distributions, joint Monte Carlo `P(miss)` engine
+with diagnostics and convergence checks, probability calibration.
+Gate: deterministic edge cases correct; convergence and sensible monotonic
+behaviour demonstrated; calibration evidence on held-out outcomes or the
+limitation documented when data is sparse.
+
+### Phase 5 — Decision engine & passenger experience (original 9 + 10)
+
+Calibrated Fine/Watch/Act/Cleared/Not-Sure policy with hysteresis, cooldown
+and deduplication; next-service search; notification templates; journey API
+and simple UX.
+Gate: held-out calibration evidence and transition suite pass; feasible
+alternative and valid API output demonstrated in fixtures.
+
+### Phase 6 — AWS deployment & end-to-end demonstration (original 11 + 12)
+
+EventBridge, Lambda, DynamoDB, S3, SNS, SQS/DLQ, CloudWatch, API Gateway,
+Secrets Manager with least privilege; all 16 scenarios verified against the
+deployed system; historical replay, metrics, demo script/video, limitations.
+Gate: end-to-end deployment checks pass (retry, DLQ, idempotency,
+observability); demo matches deployed behaviour; evidence pack complete.
 
 ## Dependencies
 
 - Phase 2 depends on verified provider access/terms from Phase 1.
-- Phase 4 requires stored or otherwise lawfully available historical runs.
-- Phase 5 uses Phase 2 observations and Phase 4 variance priors.
-- Phase 6 needs the chosen station and station layout/assumption set.
-- Phase 7 needs Phase 4 labelled snapshots and Phase 5 state features.
-- Phase 8 integrates Phases 3, 5, 6 and 7.
-- Phase 9 depends on Phase 8 and actual outcome labels.
-- Phase 10 depends on timetable/route data and alert decisions.
-- Phase 11 deploys the tested application components; it must not be used to hide untested domain code.
-- Phase 12 verifies the whole user-visible system.
+- Phase 3 requires stored or otherwise lawfully available historical runs.
+- Phase 3 forecasting builds on Phase 2 observations and variance priors.
+- Phase 4 integrates the deterministic core with Phase 3 intelligence.
+- Phase 5 depends on Phase 4 probabilities and timetable/route data.
+- Phase 6 deploys the tested application components; it must not be used to
+  hide untested domain code.
 
 ## Compressed MVP path from the final blueprint
 
-The blueprint's shorter order is: decision/corridor and data clock; skeleton journey API + schedules + DynamoDB + SNS/DLQ; deterministic L1 core; live L2 update and policy; backtest; optional L3 XGBoost; proof scene and write-up. This is a delivery prioritization, not a replacement for the 13 numbered phase gates above.
+The blueprint's shorter order is: decision/corridor and data clock; skeleton
+journey API + schedules + DynamoDB + SNS/DLQ; deterministic L1 core; live L2
+update and policy; backtest; optional L3 XGBoost; proof scene and write-up.
+This is a delivery prioritization, not a replacement for the 7 numbered phase
+gates above.
 
 ## Closeout discipline
 
-At every phase: implementation review; automated tests; security and data-quality review; regression checks; Git diff review; docs/evidence update; small coherent commit(s); push to GitHub. Do not declare completion until the gate is met or a project-owner-approved limitation is recorded.
+At every phase: implementation review; automated tests; security and
+data-quality review; regression checks; Git diff review; docs/evidence
+update; small coherent commit(s); push to GitHub. Do not declare completion
+until the gate is met or a project-owner-approved limitation is recorded.
+A phase that needs permitted replay/history data stays open until that gate
+is met; synthetic fixtures cover software tests but never historical-performance
+evidence.

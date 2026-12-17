@@ -4,17 +4,23 @@ The CrossOver is an AWS-powered railway connection-risk prediction system. It mo
 
 ## Project status
 
+The project follows the consolidated Phase 0–6 roadmap (see `docs/specification/roadmap.md`).
+
 - **Phase 0 (specification):** frozen at baseline **v0.8**. The frozen specifications live under `docs/specification/` and `docs/adr/`.
-- **Phase 1 (data-source feasibility and corridor setup):** fieldwork complete, pending independent acceptance. Evidence lands under `docs/phase-1/`.
-- No application domain code exists yet beyond the Phase 1 probe tooling (`tools/`, `tests/`). Development is fixture-first and quota-aware: every behavior is reproducible from checked-in fixtures without live provider calls.
+- **Phase 1 (data feasibility and corridor validation):** independently accepted at `d22c65e`. Evidence lands under `docs/phase-1/`.
+- **Phase 2 (data platform and deterministic railway core):** in development. Application code is now being introduced under `crossover/`.
+- Development is fixture-first and quota-aware: every behavior is reproducible from checked-in fixtures without live provider calls.
 
 ## Repository layout
 
 - `README.md` — this file.
-- `docs/specification/` — frozen Phase 0 baseline: foundation and requirements, architecture, data contracts, alert policy, roadmap, and the 16-case acceptance catalogue.
+- `crossover/` — Phase 2 application: domain core, observation ingestion, timetable engine, lifecycle machines, shared monitoring registry, atomic quota manager, provider boundary and retention-guarded storage. No AWS, HTTP, credential or database dependencies in the domain core.
+- `docs/specification/` — frozen Phase 0 baseline: foundation and requirements, architecture, data contracts, alert policy, and the 16-case acceptance catalogue. `roadmap.md` carries the consolidated Phase 0–6 plan.
 - `docs/adr/` — architecture decision records (shared train-run monitoring, probability ladder, provenance and provider terms, quota-aware polling).
 - `docs/reviews/` — sanitized Phase 0 review history and residual engineering tickets.
-- `docs/phase-1/` — provider research, capability matrix, corridor decision, quota ledger, sanitized probe evidence, and acceptance report.
+- `docs/phase-1/` — provider research, capability matrix, corridor decision, quota ledger, sanitized probe evidence, acceptance and independent-verification reports. Historical evidence; do not rewrite.
+- `docs/phase-2/` — Phase 2 implementation overview, architecture, quota lifecycle, monitoring, retention matrix, test commands, limitations and acceptance report.
+- `fixtures/synthetic/` — synthetic fixtures for offline development and tests. Fabricated values; never provider data.
 - `tools/` — Phase 1 manual probe runner (pinned host, quota ledger, mocked tests in `tests/`).
 - `.env.example` — local development configuration template. Never commit a real `.env` file or credentials.
 

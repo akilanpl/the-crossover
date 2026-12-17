@@ -1,0 +1,38 @@
+{
+  "_comment": "SYNTHETIC fixture. Every value is fabricated for offline tests and MUST NOT be treated as provider data. Provenance is SYNTHETIC by construction. Mirrors the MAS/KPD/SBC corridor shape with fictitious train numbers.",
+  "provenance": "SYNTHETIC",
+  "station_timezone": "Asia/Kolkata",
+  "service_date": "2026-12-17",
+  "schedules": [
+    {
+      "schedule_snapshot_id": "syn-sched-90001",
+      "train_number": "90001",
+      "operator_namespace": "SYN",
+      "entries": [
+        {"station_code": "MAS", "station_name": "Synthetic Chennai", "sequence": 1, "is_halt": true, "departure": "07:15", "departure_day": 1, "platform": "2A"},
+        {"station_code": "KPD", "station_name": "Synthetic Katpadi", "sequence": 42, "is_halt": true, "arrival": "08:43", "arrival_day": 1, "departure": "08:45", "departure_day": 1, "platform": "1"},
+        {"station_code": "CBE", "station_name": "Synthetic Coimbatore", "sequence": 88, "is_halt": true, "arrival": "12:30", "arrival_day": 1}
+      ]
+    },
+    {
+      "schedule_snapshot_id": "syn-sched-90002",
+      "train_number": "90002",
+      "operator_namespace": "SYN",
+      "entries": [
+        {"station_code": "MAS", "station_name": "Synthetic Chennai", "sequence": 1, "is_halt": true, "departure": "07:40", "departure_day": 1, "platform": "6"},
+        {"station_code": "KPD", "station_name": "Synthetic Katpadi", "sequence": 42, "is_halt": true, "arrival": "09:33", "arrival_day": 1, "departure": "09:35", "departure_day": 1, "platform": "1"},
+        {"station_code": "SBC", "station_name": "Synthetic Bengaluru", "sequence": 78, "is_halt": true, "arrival": "14:00", "arrival_day": 1}
+      ]
+    },
+    {
+      "schedule_snapshot_id": "syn-sched-overnight",
+      "train_number": "90003",
+      "operator_namespace": "SYN",
+      "entries": [
+        {"station_code": "SYN1", "station_name": "Synthetic Origin", "sequence": 1, "is_halt": true, "departure": "22:10", "departure_day": 1},
+        {"station_code": "SYN2", "station_name": "Synthetic Transfer", "sequence": 5, "is_halt": true, "arrival": "00:40", "arrival_day": 2, "departure": "00:45", "departure_day": 2},
+        {"station_code": "SYN3", "station_name": "Synthetic Destination", "sequence": 9, "is_halt": true, "arrival": "04:20", "arrival_day": 2}
+      ]
+    }
+  ]
+}
