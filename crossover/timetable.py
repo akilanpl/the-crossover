@@ -30,13 +30,35 @@ def local_to_utc(service_date: dt.date, hhmm: str, timezone_name: str,
     """Build a UTC instant from a local HH:MM, IANA zone and day offset.
 
     Day offset 1 is the service date itself; 2 is the following local day
-    (overnight services).
+    (overnight services). Every input is validated strictly: invalid day
+    offsets, times, dates and zone names raise instead of being coerced.
     """
-    hour, _, minute = hhmm.partition(":")
-    zone = ZoneInfo(timezone_name)
-    day = service_date + dt.timedelta(days=max(1, day_offset) - 1)
-    local = dt.datetime(day.year, day.month, day.day, int(hour), int(minute or 0),
-                        tzinfo=zone)
+    if isinstance(day_offset, bool) or not isinstance(day_offset, int):
+        raise ValueError("day_offset must be an integer")
+    if day_offset < 1:
+        raise ValueError("day_offset must be a positive integer")
+    if not isinstance(service_date, dt.date) or isinstance(service_date, dt.datetime):
+        raise ValueError("service_date must be a date")
+    if not isinstance(hhmm, str) or ":" not in hhmm:
+        raise ValueError("hhmm must use HH:MM format")
+    hour_text, _, minute_text = hhmm.partition(":")
+    if not hour_text.isdigit() or not minute_text.isdigit():
+        raise ValueError("hhmm must use HH:MM format")
+    hour, minute = int(hour_text), int(minute_text)
+    if not 0 <= hour <= 23:
+        raise ValueError("hour must be within 00-23")
+    if not 0 <= minute <= 59:
+        raise ValueError("minute must be within 00-59")
+    try:
+        zone = ZoneInfo(timezone_name)
+    except Exception as exc:
+        raise ValueError(f"unknown timezone: {timezone_name}") from exc
+    try:
+        day = service_date + dt.timedelta(days=day_offset - 1)
+        local = dt.datetime(day.year, day.month, day.day, hour, minute,
+                            tzinfo=zone)
+    except (OverflowError, ValueError) as exc:
+        raise ValueError(f"invalid service date or day offset: {exc}") from exc
     return local.astimezone(dt.timezone.utc)
 
 

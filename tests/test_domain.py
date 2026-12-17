@@ -51,6 +51,22 @@ class InstantTests(unittest.TestCase):
         self.assertEqual(journey.boarding_cutoff_seconds, 180)
         self.assertIsNone(journey.last_confirmed_risk_tier)
 
+    def test_journey_timestamps_normalized_to_utc(self):
+        kolkata = dt.timezone(dt.timedelta(hours=5, minutes=30))
+        local_arrival = dt.datetime(2026, 12, 17, 8, 43, tzinfo=kolkata)
+        journey = D.Journey(journey_id="j1", train1_run_key="a", train2_run_key="b",
+                            transfer_station_code="KPD",
+                            train1_scheduled_arrival=local_arrival,
+                            last_evaluated_at=dt.datetime(2026, 12, 17, 5, 30,
+                                                          tzinfo=dt.timezone.utc))
+        self.assertEqual(journey.train1_scheduled_arrival,
+                         dt.datetime(2026, 12, 17, 3, 13, tzinfo=dt.timezone.utc))
+        for field in ("train1_scheduled_arrival", "last_evaluated_at",
+                      "created_at", "updated_at"):
+            value = getattr(journey, field)
+            self.assertIsNotNone(value.tzinfo)
+            self.assertEqual(value.utcoffset(), dt.timedelta(0))
+
     def test_snapshot_requires_ordered_entries(self):
         entries = (
             D.StationScheduleEntry(station_code="B", sequence=2),

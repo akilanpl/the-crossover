@@ -225,6 +225,8 @@ class TrainRun:
     source_quality: str = "UNKNOWN"
     next_poll_at: dt.datetime | None = None
     last_poll_result: PollResult | None = None
+    provider_derived: bool = False
+    provider_source: str = ""
     updated_at: dt.datetime = dataclasses.field(default_factory=utcnow)
 
     @property
@@ -276,7 +278,7 @@ class Journey:
                       "last_evaluated_at", "created_at", "updated_at"):
             value = getattr(self, field)
             if value is not None:
-                ensure_utc(value, field)
+                object.__setattr__(self, field, ensure_utc(value, field))
 
 
 @dataclasses.dataclass(frozen=True)

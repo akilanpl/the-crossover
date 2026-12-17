@@ -15,12 +15,12 @@ Application code lives in `crossover/` (standard library only):
 | `observations.py` | Normalize → accept → apply pipeline; unknown statuses stay unknown; older evidence never overwrites newer state |
 | `timetable.py` | Route validation, transfer identification, slack/boarding-cutoff, IST timezone and day offsets |
 | `lifecycle.py` | Train operational-state and journey-lifecycle machines; terminal states sticky |
-| `registry.py` | One monitoring target per TrainRun, idempotent journey attach, exact-once fan-out, global due-run sweeper |
+| `registry.py` | One monitoring target per TrainRun, idempotent journey attach with reactivation, retryable fan-out, global due-run sweeper |
 | `quota.py` | Atomic quota manager (hard + per-minute caps, in-flight recovery with fresh attempt numbers), in-memory store and DynamoDB contract over an injected client |
 | `provider.py` | Provider port, scripted fake, RailRadar normalization honoring Phase 1 evidence, default-disabled exception gate |
 | `storage.py` | Default-deny retention policy with guarded repositories, DynamoDB operational contract, replay-fixture access |
 
-Tests (109 new; 150 total with the untouched 41 probe tests) live in
+Tests (verified total reported in `acceptance-report.md`; includes the untouched 41 probe tests) live in
 `tests/test_{domain,observations,timetable,lifecycle,monitoring,quota,provider,storage,engine,security}.py`
 with shared builders in `tests/support.py` and synthetic fixtures in
 `fixtures/synthetic/`. Every test is offline: mocks, fixtures or in-memory

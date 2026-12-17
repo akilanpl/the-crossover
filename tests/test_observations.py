@@ -38,6 +38,20 @@ class NormalizeTests(unittest.TestCase):
         self.assertTrue(result.accepted)
         self.assertIsNone(result.observation.delay_minutes)
 
+    def test_non_finite_delays_rejected_not_zero(self):
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            result = accept(support.raw_obs(delay_minutes=bad))
+            self.assertTrue(result.accepted)
+            self.assertIsNone(result.observation.delay_minutes)
+            self.assertIn("delay_non_finite", result.reasons)
+
+    def test_finite_delays_preserved(self):
+        for value in (0, 0.0, -3, 7.5):
+            result = accept(support.raw_obs(delay_minutes=value))
+            self.assertTrue(result.accepted)
+            self.assertEqual(result.observation.delay_minutes, float(value))
+            self.assertNotIn("delay_non_finite", result.reasons)
+
     def test_missing_source_time_uses_fetch_fallback(self):
         raw = support.raw_obs()
         del raw["source_observed_at"]
@@ -138,6 +152,55 @@ class ApplyTests(unittest.TestCase):
         self.assertFalse(O.check_implausible(obs, None, max_jump_minutes=60))
         calm = accept(support.raw_obs(delay_minutes=8)).observation
         self.assertFalse(O.check_implausible(calm, 5, max_jump_minutes=60))
+
+    def test_unknown_observation_cannot_overwrite_known_state(self):
+        run = self._run()
+        O.apply_observation(run, accept(support.raw_obs()).observation,
+                            clock=D.FixedClock(support.utc(5, 25)))
+        self.assertEqual(run.train_state, TrainState.DELAYED)
+        unknown = accept(support.raw_obs(
+            observation_id="obs-unknown", status_raw="mystery-mode",
+            source_observed_at="2026-12-17T05:26:00+00:00")).observation
+        self.assertEqual(unknown.status_normalized, TrainState.UNKNOWN)
+        out = O.apply_observation(run, unknown,
+                                  clock=D.FixedClock(support.utc(5, 26)))
+        self.assertTrue(out.applied)
+        self.assertEqual(run.train_state, TrainState.DELAYED)
+
+    def test_terminal_state_sticky_through_apply(self):
+        run = self._run()
+        cancelled = accept(support.raw_obs(
+            status_raw="cancelled",
+            source_observed_at="2026-12-17T05:20:00+00:00")).observation
+        O.apply_observation(run, cancelled,
+                            clock=D.FixedClock(support.utc(5, 25)))
+        self.assertEqual(run.train_state, TrainState.CANCELLED)
+        later = accept(support.raw_obs(
+            observation_id="obs-later", status_raw="running",
+            source_observed_at="2026-12-17T05:26:00+00:00")).observation
+        out = O.apply_observation(run, later,
+                                  clock=D.FixedClock(support.utc(5, 26)))
+        self.assertTrue(out.applied)
+        self.assertEqual(run.train_state, TrainState.CANCELLED)
+        unknown = accept(support.raw_obs(
+            observation_id="obs-unknown", status_raw="mystery-mode",
+            source_observed_at="2026-12-17T05:27:00+00:00")).observation
+        O.apply_observation(run, unknown,
+                            clock=D.FixedClock(support.utc(5, 27)))
+        self.assertEqual(run.train_state, TrainState.CANCELLED)
+
+    def test_delay_fold_matches_lifecycle(self):
+        run = self._run()
+        out = O.apply_observation(
+            run, accept(support.raw_obs(delay_minutes=9)).observation,
+            clock=D.FixedClock(support.utc(5, 25)))
+        self.assertTrue(out.applied)
+        self.assertEqual(run.train_state, TrainState.DELAYED)
+        calm = accept(support.raw_obs(
+            observation_id="obs-calm", status_raw="running", delay_minutes=0,
+            source_observed_at="2026-12-17T05:26:00+00:00")).observation
+        O.apply_observation(run, calm, clock=D.FixedClock(support.utc(5, 26)))
+        self.assertEqual(run.train_state, TrainState.RUNNING)
 
 
 if __name__ == "__main__":

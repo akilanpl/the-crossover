@@ -98,6 +98,32 @@ class TimezoneTests(unittest.TestCase):
                                       Provenance.SIMULATED)
         self.assertEqual(T.overnight_span_days(snapshot), 2)
 
+    def test_invalid_day_offsets_rejected(self):
+        for bad in (0, -1, 2.0, True, False, "2", None):
+            with self.assertRaises(ValueError):
+                T.local_to_utc(support.DAY, "07:15", support.TZ, bad)
+
+    def test_malformed_times_rejected(self):
+        for bad in ("7", "24:00", "12:60", "ab:cd", "07-15", "", None, 715):
+            with self.assertRaises(ValueError):
+                T.local_to_utc(support.DAY, bad, support.TZ, 1)
+
+    def test_invalid_service_date_and_zone_rejected(self):
+        with self.assertRaises(ValueError):
+            T.local_to_utc(dt.datetime(2026, 12, 17, 5, 0), "07:15",
+                           support.TZ, 1)
+        with self.assertRaises(ValueError):
+            T.local_to_utc(support.DAY, "07:15", "Mars/Olympus", 1)
+
+    def test_valid_boundaries_preserved(self):
+        # 00:00 IST on Dec 17 is 18:30 UTC on Dec 16.
+        self.assertEqual(T.local_to_utc(support.DAY, "00:00", support.TZ, 1),
+                         dt.datetime(2026, 12, 16, 18, 30,
+                                     tzinfo=dt.timezone.utc))
+        self.assertEqual(T.local_to_utc(support.DAY, "23:59", support.TZ, 1),
+                         dt.datetime(2026, 12, 17, 18, 29,
+                                     tzinfo=dt.timezone.utc))
+
 
 if __name__ == "__main__":
     unittest.main()

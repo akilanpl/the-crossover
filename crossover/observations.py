@@ -10,6 +10,7 @@ import dataclasses
 import datetime as dt
 import hashlib
 import json
+import math
 
 from crossover.domain import (
     STALE_AFTER_MINUTES,
@@ -20,6 +21,7 @@ from crossover.domain import (
     utcnow,
 )
 from crossover.enums import ObservationQuality, Provenance, TrainState
+from crossover.lifecycle import apply_train_status
 
 
 @dataclasses.dataclass(frozen=True)
@@ -67,7 +69,11 @@ def _parse_delay(value: object, reasons: list) -> float | None:
         reasons.append("delay_bad_type")
         return None
     if isinstance(value, (int, float)):
-        return float(value)
+        parsed = float(value)
+        if not math.isfinite(parsed):
+            reasons.append("delay_non_finite")
+            return None
+        return parsed
     reasons.append("delay_unparseable")
     return None
 
@@ -219,7 +225,11 @@ def apply_observation(run: TrainRun, observation: TrainObservation,
         return ApplyResult(False, "out_of_order", observation.observation_id)
     if old_basis is not None and new_basis == old_basis:
         return ApplyResult(False, "duplicate", observation.observation_id)
-    run.train_state = observation.status_normalized
+    transition = apply_train_status(run.train_state,
+                                    observation.status_normalized,
+                                    observation.delay_minutes)
+    if transition.changed:
+        run.train_state = TrainState(transition.to_state)
     run.latest_observation_id = observation.observation_id
     run.latest_observed_at = observation.source_observed_at
     run.latest_fetched_at = observation.fetched_at
@@ -232,6 +242,9 @@ def apply_observation(run: TrainRun, observation: TrainObservation,
     if observation.departure_platform:
         run.departure_platform = observation.departure_platform
     run.source_quality = observation.quality.value
+    if observation.provenance in (Provenance.LIVE, Provenance.ESTIMATED):
+        run.provider_derived = True
+        run.provider_source = observation.source
     run.updated_at = now
     return ApplyResult(True, "applied", observation.observation_id)
 
