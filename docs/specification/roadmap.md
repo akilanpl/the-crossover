@@ -25,7 +25,10 @@ authoritative for product and domain behavior.
   pair 12243 → 12639 verified live; 15/30 probe attempts spent).
 - **Phase 2:** TECHNICALLY ACCEPTED at `8b61059` (final fix-and-retest;
   external gates A–C remain open and Phase 2 is not fully closed).
-- **Phase 3:** IN DEVELOPMENT (this roadmap revision enables it).
+- **Phase 3:** ACCEPTED at `5d27c33` (L0/L1/L2, corridor profiles, chronological backtest; L3 gated on 500+ runs plus held-out advantage).
+- **Phase 4:** ACCEPTED at `820b81f` (transfer distribution, joint Monte Carlo `P(miss)`; probability NOT_CALIBRATED, transfer values are assumptions).
+- **Phase 5:** ACCEPTED at `32bdd48` (deterministic policy, hard facts with permanent M-3 lock, idempotent notification groups, timetable-only alternatives).
+- **Phase 6:** FINAL CLOSEOUT in progress (backend integration across all 16 cases, corridor demo, frontend handoff). Scope as built is integration plus handoff; full AWS deployment and live operation remain future work gated on provider permissions and credentials.
 
 ## Phase details
 

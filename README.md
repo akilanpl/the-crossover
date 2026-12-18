@@ -9,7 +9,10 @@ The project follows the consolidated Phase 0–6 roadmap (see `docs/specificatio
 - **Phase 0 (specification):** frozen at baseline **v0.8**. The frozen specifications live under `docs/specification/` and `docs/adr/`.
 - **Phase 1 (data feasibility and corridor validation):** independently accepted at `d22c65e`. Evidence lands under `docs/phase-1/`.
 - **Phase 2 (data platform and deterministic railway core):** technically accepted at `8b61059` (final fix-and-retest: atomic quota, retryable fan-out, persistent default-deny; external gates A–C remain open). Application code lives under `crossover/`.
-- **Phase 3 (train intelligence and forecasting):** in progress. Forecast modules (`quota_headers`, `history`, `profiles`, `forecast`, `backtest`) extend the Phase 2 core; see `docs/phase-3/`.
+- **Phase 3 (train intelligence and forecasting):** accepted at `5d27c33` (L0/L1/L2 estimators, empirical corridor profiles, leakage-safe backtesting; L3 remains gated). See `docs/phase-3/`.
+- **Phase 4 (passenger transfer and joint connection risk):** accepted at `820b81f` (versioned LogNormal transfer distribution, Monte Carlo `P(miss)`; probability is explicitly uncalibrated). See `docs/phase-4/`.
+- **Phase 5 (decision engine and passenger experience):** accepted at `32bdd48` (deterministic alert policy, hard-fact overrides, idempotent notification groups, timetable-only alternatives). See `docs/phase-5/`.
+- **Phase 6 (final integration and frontend handoff):** closeout in this working tree (all 16 frozen cases integrated end-to-end, deterministic corridor demo, frontend handoff under `docs/frontend-handoff/`). This is a replay-first prototype: live provider polling is disabled, probabilities are uncalibrated, notifications are logical (no transport), and AWS deployment state is currently NOT VERIFIABLE.
 - Development is fixture-first and quota-aware: every behavior is reproducible from checked-in fixtures without live provider calls.
 
 ## Repository layout
@@ -21,6 +24,10 @@ The project follows the consolidated Phase 0–6 roadmap (see `docs/specificatio
 - `docs/reviews/` — sanitized Phase 0 review history and residual engineering tickets.
 - `docs/phase-1/` — provider research, capability matrix, corridor decision, quota ledger, sanitized probe evidence, acceptance and independent-verification reports. Historical evidence; do not rewrite.
 - `docs/phase-2/` — Phase 2 implementation overview, architecture, quota lifecycle, monitoring, retention matrix, test commands, limitations and acceptance report.
+- `docs/phase-3/` through `docs/phase-5/` — forecasting, transfer/risk, and decision-engine implementation, methodology and acceptance evidence.
+- `docs/phase-6/` — final integration evidence and closeout report.
+- `docs/frontend-handoff/` — backend contract package for the frontend teammate: product brief, screens, state matrix, contracts, provenance rules, edge states, notification/alternative cards, implementation guidance, checklist and local demo.
+- `demo/corridor_demo.py` — deterministic end-to-end corridor demonstration (register → evaluate → alert → recover → hard fact). Run with `/usr/bin/python3 -B demo/corridor_demo.py`; no secrets, network or AWS required.
 - `fixtures/synthetic/` — synthetic fixtures for offline development and tests. Fabricated values; never provider data.
 - `tools/` — Phase 1 manual probe runner (pinned host, quota ledger, mocked tests in `tests/`).
 - `.env.example` — local development configuration template. Never commit a real `.env` file or credentials.

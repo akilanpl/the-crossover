@@ -1,0 +1,404 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >-
+  TheCrossOver operational ledger (dev): scheduled replay-safe collector,
+  DynamoDB registry/observation/quota tables, DLQs, alarms. Live provider
+  access is disabled by default; no raw provider data is permitted.
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues: [dev]
+  PollIntervalMinutes:
+    Type: Number
+    Default: 20
+    Description: Default TrainRun poll cadence decided by the registry, not the scheduler rate.
+  CollectorMode:
+    Type: String
+    Default: replay
+    AllowedValues: [replay]
+    Description: Only replay/synthetic operation is deployed. Live mode is not a parameter flip.
+  LiveEnabled:
+    Type: String
+    Default: "false"
+    AllowedValues: ["false"]
+  ProviderPersistenceEnabled:
+    Type: String
+    Default: "false"
+    AllowedValues: ["false"]
+  ExceptionsEnabled:
+    Type: String
+    Default: "false"
+    AllowedValues: ["false"]
+  QuotaHardCap:
+    Type: Number
+    Default: 500
+  QuotaPerMinuteCap:
+    Type: Number
+    Default: 30
+
+Globals:
+  Function:
+    Runtime: python3.12
+    MemorySize: 128
+    Timeout: 30
+    Tracing: Active
+    Tags:
+      Project: TheCrossOver
+      Component: OperationalLedger
+      Environment: !Ref Environment
+
+Resources:
+  TrainRunTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub the-crossover-operational-ledger-${Environment}-train-runs
+      BillingMode: PAY_PER_REQUEST
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: gsi1pk
+          AttributeType: S
+        - AttributeName: gsi1sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: DueRunsIndex
+          KeySchema:
+            - AttributeName: gsi1pk
+              KeyType: HASH
+            - AttributeName: gsi1sk
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+      Tags:
+        - Key: Project
+          Value: TheCrossOver
+        - Key: Component
+          Value: OperationalLedger
+        - Key: Environment
+          Value: !Ref Environment
+
+  ObservationTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub the-crossover-operational-ledger-${Environment}-observations
+      BillingMode: PAY_PER_REQUEST
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: gsi1pk
+          AttributeType: S
+        - AttributeName: gsi1sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: RunIndex
+          KeySchema:
+            - AttributeName: gsi1pk
+              KeyType: HASH
+            - AttributeName: gsi1sk
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+      Tags:
+        - Key: Project
+          Value: TheCrossOver
+        - Key: Component
+          Value: OperationalLedger
+        - Key: Environment
+          Value: !Ref Environment
+
+  QuotaTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub the-crossover-operational-ledger-${Environment}-quota
+      BillingMode: PAY_PER_REQUEST
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+      Tags:
+        - Key: Project
+          Value: TheCrossOver
+        - Key: Component
+          Value: OperationalLedger
+        - Key: Environment
+          Value: !Ref Environment
+
+  SchedulerDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub the-crossover-operational-ledger-${Environment}-scheduler-dlq
+      MessageRetentionPeriod: 1209600
+      Tags:
+        - Key: Project
+          Value: TheCrossOver
+        - Key: Component
+          Value: OperationalLedger
+        - Key: Environment
+          Value: !Ref Environment
+
+  CollectorDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub the-crossover-operational-ledger-${Environment}-collector-dlq
+      MessageRetentionPeriod: 1209600
+      Tags:
+        - Key: Project
+          Value: TheCrossOver
+        - Key: Component
+          Value: OperationalLedger
+        - Key: Environment
+          Value: !Ref Environment
+
+  CollectorLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/the-crossover-operational-ledger-${Environment}-collector
+      RetentionInDays: 7
+
+  SchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub the-crossover-operational-ledger-${Environment}-scheduler-role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: invoke-and-dlq
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt CollectorFunction.Arn
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !GetAtt SchedulerDLQ.Arn
+      Tags:
+        - Key: Project
+          Value: TheCrossOver
+        - Key: Component
+          Value: OperationalLedger
+        - Key: Environment
+          Value: !Ref Environment
+
+  CollectorRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub the-crossover-operational-ledger-${Environment}-collector-role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: tables-and-dlq
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:Query
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:TransactWriteItems
+                Resource:
+                  - !GetAtt TrainRunTable.Arn
+                  - !Sub "${TrainRunTable.Arn}/index/*"
+                  - !GetAtt ObservationTable.Arn
+                  - !Sub "${ObservationTable.Arn}/index/*"
+                  - !GetAtt QuotaTable.Arn
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !GetAtt CollectorDLQ.Arn
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Tags:
+        - Key: Project
+          Value: TheCrossOver
+        - Key: Component
+          Value: OperationalLedger
+        - Key: Environment
+          Value: !Ref Environment
+
+  CollectorFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      FunctionName: !Sub the-crossover-operational-ledger-${Environment}-collector
+      CodeUri: collector/
+      Handler: handler.lambda_handler
+      Role: !GetAtt CollectorRole.Arn
+      LoggingConfig:
+        LogGroup: !Ref CollectorLogGroup
+      Environment:
+        Variables:
+          COLLECTOR_MODE: !Ref CollectorMode
+          RAILRADAR_LIVE_ENABLED: !Ref LiveEnabled
+          PROVIDER_DERIVED_PERSISTENCE_ENABLED: !Ref ProviderPersistenceEnabled
+          EXCEPTIONS_ENABLED: !Ref ExceptionsEnabled
+          POLL_INTERVAL_MINUTES: !Ref PollIntervalMinutes
+          QUOTA_HARD_CAP: !Ref QuotaHardCap
+          QUOTA_PER_MINUTE_CAP: !Ref QuotaPerMinuteCap
+          TRAIN_RUN_TABLE: !Ref TrainRunTable
+          OBSERVATION_TABLE: !Ref ObservationTable
+          QUOTA_TABLE: !Ref QuotaTable
+          COLLECTOR_DLQ_URL: !Ref CollectorDLQ
+
+  SweeperSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: !Sub the-crossover-operational-ledger-${Environment}-sweeper
+      Description: Global 5-minute tick; the collector decides which runs are due.
+      ScheduleExpression: rate(5 minutes)
+      ScheduleExpressionTimezone: UTC
+      FlexibleTimeWindow:
+        Mode: "OFF"
+      State: ENABLED
+      Target:
+        Arn: !GetAtt CollectorFunction.Arn
+        RoleArn: !GetAtt SchedulerRole.Arn
+        Input: '{"action": "sweep"}'
+        RetryPolicy:
+          MaximumRetryAttempts: 2
+          MaximumEventAgeInSeconds: 300
+        DeadLetterConfig:
+          Arn: !GetAtt SchedulerDLQ.Arn
+
+  LambdaErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub the-crossover-operational-ledger-${Environment}-collector-errors
+      MetricName: Errors
+      Namespace: AWS/Lambda
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref CollectorFunction
+      Tags:
+        - Key: Project
+          Value: TheCrossOver
+        - Key: Component
+          Value: OperationalLedger
+        - Key: Environment
+          Value: !Ref Environment
+
+  LambdaThrottleAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub the-crossover-operational-ledger-${Environment}-collector-throttles
+      MetricName: Throttles
+      Namespace: AWS/Lambda
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref CollectorFunction
+      Tags:
+        - Key: Project
+          Value: TheCrossOver
+        - Key: Component
+          Value: OperationalLedger
+        - Key: Environment
+          Value: !Ref Environment
+
+  SchedulerDLQAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub the-crossover-operational-ledger-${Environment}-scheduler-dlq-messages
+      MetricName: ApproximateNumberOfMessagesVisible
+      Namespace: AWS/SQS
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt SchedulerDLQ.QueueName
+      Tags:
+        - Key: Project
+          Value: TheCrossOver
+        - Key: Component
+          Value: OperationalLedger
+        - Key: Environment
+          Value: !Ref Environment
+
+  CollectorDLQAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub the-crossover-operational-ledger-${Environment}-collector-dlq-messages
+      MetricName: ApproximateNumberOfMessagesVisible
+      Namespace: AWS/SQS
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt CollectorDLQ.QueueName
+      Tags:
+        - Key: Project
+          Value: TheCrossOver
+        - Key: Component
+          Value: OperationalLedger
+        - Key: Environment
+          Value: !Ref Environment
+
+Outputs:
+  StackName:
+    Value: !Ref AWS::StackName
+  CollectorFunctionName:
+    Value: !Ref CollectorFunction
+  SweeperScheduleName:
+    Value: !Ref SweeperSchedule
+  TrainRunTableName:
+    Value: !Ref TrainRunTable
+  ObservationTableName:
+    Value: !Ref ObservationTable
+  QuotaTableName:
+    Value: !Ref QuotaTable
+  SchedulerDLQUrl:
+    Value: !Ref SchedulerDLQ
+  CollectorDLQUrl:
+    Value: !Ref CollectorDLQ

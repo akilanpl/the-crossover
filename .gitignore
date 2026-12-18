@@ -30,3 +30,7 @@ htmlcov/
 
 # Phase 1 probe runtime lock (process coordination; never commit)
 docs/phase-1/*.lock
+
+# AWS SAM/Lambda packaging artifacts (regenerable; never commit)
+infra/aws/operational-ledger/build/
+.aws-sam/
