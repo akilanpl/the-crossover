@@ -12,7 +12,7 @@ The project follows the consolidated Phase 0–6 roadmap (see `docs/specificatio
 - **Phase 3 (train intelligence and forecasting):** accepted at `5d27c33` (L0/L1/L2 estimators, empirical corridor profiles, leakage-safe backtesting; L3 remains gated). See `docs/phase-3/`.
 - **Phase 4 (passenger transfer and joint connection risk):** accepted at `820b81f` (versioned LogNormal transfer distribution, Monte Carlo `P(miss)`; probability is explicitly uncalibrated). See `docs/phase-4/`.
 - **Phase 5 (decision engine and passenger experience):** accepted at `32bdd48` (deterministic alert policy, hard-fact overrides, idempotent notification groups, timetable-only alternatives). See `docs/phase-5/`.
-- **Phase 6 (final integration and frontend handoff):** closeout in this working tree (all 16 frozen cases integrated end-to-end, deterministic corridor demo, frontend handoff under `docs/frontend-handoff/`). This is a replay-first prototype: live provider polling is disabled, probabilities are uncalibrated, notifications are logical (no transport), and AWS deployment state is currently NOT VERIFIABLE.
+- **Phase 6 (final integration and frontend handoff):** CLOSED at `1fe5ad9` (all 16 frozen cases integrated end-to-end, supplied-outcome recording, AWS-ledger source committed, deterministic corridor demo, frontend handoff under `docs/frontend-handoff/`). This is a replay-first prototype: live provider polling is disabled, probability is NOT_CALIBRATED, notification transport is not enabled, and AWS deployment state is NOT VERIFIABLE.
 - Development is fixture-first and quota-aware: every behavior is reproducible from checked-in fixtures without live provider calls.
 
 ## Repository layout

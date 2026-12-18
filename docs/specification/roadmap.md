@@ -28,7 +28,7 @@ authoritative for product and domain behavior.
 - **Phase 3:** ACCEPTED at `5d27c33` (L0/L1/L2, corridor profiles, chronological backtest; L3 gated on 500+ runs plus held-out advantage).
 - **Phase 4:** ACCEPTED at `820b81f` (transfer distribution, joint Monte Carlo `P(miss)`; probability NOT_CALIBRATED, transfer values are assumptions).
 - **Phase 5:** ACCEPTED at `32bdd48` (deterministic policy, hard facts with permanent M-3 lock, idempotent notification groups, timetable-only alternatives).
-- **Phase 6:** FINAL CLOSEOUT in progress (backend integration across all 16 cases, corridor demo, frontend handoff). Scope as built is integration plus handoff; full AWS deployment and live operation remain future work gated on provider permissions and credentials.
+- **Phase 6:** CLOSED at `1fe5ad9` (backend integration across all 16 cases, corridor demo, frontend handoff). This closes the bounded replay-first backend deliverable, not the original live-deployment objective; full AWS deployment and live operation remain future work gated on provider permissions and credentials. Live provider polling is disabled, probability is NOT_CALIBRATED, notification transport is not enabled, and AWS deployment state is NOT VERIFIABLE.
 
 ## Phase details
 
