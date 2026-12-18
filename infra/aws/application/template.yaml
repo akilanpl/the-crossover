@@ -1,0 +1,335 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: The CrossOver application backend (API, workers, state).
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, prod]
+  LogRetentionDays:
+    Type: Number
+    Default: 7
+
+Globals:
+  Function:
+    Runtime: python3.12
+    MemorySize: 256
+    Timeout: 30
+    Tracing: Active
+    Tags:
+      Project: TheCrossOver
+      Component: Application
+      Environment: !Ref Environment
+
+Resources:
+  # -- authentication -------------------------------------------
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub the-crossover-${Environment}-users
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 12
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+          RequireUppercase: true
+      UserPoolTags:
+        Project: TheCrossOver
+        Component: Application
+        Environment: !Ref Environment
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub the-crossover-${Environment}-web
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+
+  # -- HTTP API with JWT authorizer -------------------------------
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      Name: !Sub the-crossover-${Environment}-api
+      CorsConfiguration:
+        AllowOrigins: ["https://localhost:3000"]
+        AllowMethods: [GET, POST, DELETE]
+        AllowHeaders: [Authorization, Content-Type]
+        MaxAge: 300
+      Auth:
+        DefaultAuthorizer: CognitoAuthorizer
+        Authorizers:
+          CognitoAuthorizer:
+            JwtConfiguration:
+              issuer: !Sub https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}
+              audience: [!Ref UserPoolClient]
+            IdentitySource: $request.header.Authorization
+
+  # -- durable state ----------------------------------------------
+  JourneysTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub the-crossover-${Environment}-journeys
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: journey_id, AttributeType: S}
+      KeySchema:
+        - {AttributeName: journey_id, KeyType: HASH}
+      SSESpecification: {SSEEnabled: true}
+      Tags:
+        - {Key: Project, Value: TheCrossOver}
+        - {Key: Component, Value: Application}
+        - {Key: Environment, Value: !Ref Environment}
+
+  OutboxEventsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub the-crossover-${Environment}-outbox-events
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: event_id, AttributeType: S}
+        - {AttributeName: journey_id, AttributeType: S}
+      KeySchema:
+        - {AttributeName: event_id, KeyType: HASH}
+      GlobalSecondaryIndexes:
+        - IndexName: journey-id-index
+          KeySchema:
+            - {AttributeName: journey_id, KeyType: HASH}
+          Projection: {ProjectionType: ALL}
+      SSESpecification: {SSEEnabled: true}
+      Tags:
+        - {Key: Project, Value: TheCrossOver}
+        - {Key: Component, Value: Application}
+        - {Key: Environment, Value: !Ref Environment}
+
+  OutboxGroupsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub the-crossover-${Environment}-outbox-groups
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: group_id, AttributeType: S}
+        - {AttributeName: journey_id, AttributeType: S}
+      KeySchema:
+        - {AttributeName: group_id, KeyType: HASH}
+      GlobalSecondaryIndexes:
+        - IndexName: journey-id-index
+          KeySchema:
+            - {AttributeName: journey_id, KeyType: HASH}
+          Projection: {ProjectionType: ALL}
+      SSESpecification: {SSEEnabled: true}
+      Tags:
+        - {Key: Project, Value: TheCrossOver}
+        - {Key: Component, Value: Application}
+        - {Key: Environment, Value: !Ref Environment}
+
+  OutcomesTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub the-crossover-${Environment}-outcomes
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: outcome_id, AttributeType: S}
+        - {AttributeName: journey_id, AttributeType: S}
+      KeySchema:
+        - {AttributeName: outcome_id, KeyType: HASH}
+      GlobalSecondaryIndexes:
+        - IndexName: journey-id-index
+          KeySchema:
+            - {AttributeName: journey_id, KeyType: HASH}
+          Projection: {ProjectionType: ALL}
+      SSESpecification: {SSEEnabled: true}
+      Tags:
+        - {Key: Project, Value: TheCrossOver}
+        - {Key: Component, Value: Application}
+        - {Key: Environment, Value: !Ref Environment}
+
+  # -- notification delivery ---------------------------------------
+  NotifyTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub the-crossover-${Environment}-notify
+      Tags:
+        - {Key: Project, Value: TheCrossOver}
+        - {Key: Component, Value: Application}
+        - {Key: Environment, Value: !Ref Environment}
+
+  NotifyDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub the-crossover-${Environment}-notify-dlq
+      MessageRetentionPeriod: 1209600
+      Tags:
+        - {Key: Project, Value: TheCrossOver}
+        - {Key: Component, Value: Application}
+        - {Key: Environment, Value: !Ref Environment}
+
+  NotifyQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub the-crossover-${Environment}-notify
+      VisibilityTimeout: 120
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt NotifyDLQ.Arn
+        maxReceiveCount: 5
+      Tags:
+        - {Key: Project, Value: TheCrossOver}
+        - {Key: Component, Value: Application}
+        - {Key: Environment, Value: !Ref Environment}
+
+  # -- functions ----------------------------------------------------
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      FunctionName: !Sub the-crossover-${Environment}-api
+      CodeUri: lambda_src/
+      Handler: api_handler.lambda_handler
+      Environment:
+        Variables:
+          JOURNEYS_TABLE: !Ref JourneysTable
+          EVENTS_TABLE: !Ref OutboxEventsTable
+          GROUPS_TABLE: !Ref OutboxGroupsTable
+          OUTCOMES_TABLE: !Ref OutcomesTable
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref JourneysTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref OutboxEventsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref OutboxGroupsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref OutcomesTable
+      Events:
+        Register:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /v1/journeys
+            Method: POST
+        GetJourney:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /v1/journeys/{journey_id}
+            Method: GET
+        CancelJourney:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /v1/journeys/{journey_id}
+            Method: DELETE
+        JourneyEvents:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /v1/journeys/{journey_id}/events
+            Method: GET
+        SubmitOutcome:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /v1/journeys/{journey_id}/outcome
+            Method: POST
+        Health:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /health
+            Method: GET
+            Auth:
+              Authorizer: NONE
+
+  NotifyFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      FunctionName: !Sub the-crossover-${Environment}-notify
+      CodeUri: lambda_src/
+      Handler: notify_handler.lambda_handler
+      Environment:
+        Variables:
+          JOURNEYS_TABLE: !Ref JourneysTable
+          EVENTS_TABLE: !Ref OutboxEventsTable
+          GROUPS_TABLE: !Ref OutboxGroupsTable
+          OUTCOMES_TABLE: !Ref OutcomesTable
+          NOTIFY_TOPIC_ARN: !Ref NotifyTopic
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref OutboxEventsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref OutboxGroupsTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt NotifyTopic.TopicName
+        - SQSPollerPolicy:
+            QueueName: !GetAtt NotifyQueue.QueueName
+      Events:
+        NotifyQueueEvent:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt NotifyQueue.Arn
+            BatchSize: 5
+            MaximumBatchingWindowInSeconds: 5
+            FunctionResponseTypes: [ReportBatchItemFailures]
+
+  # -- observability -------------------------------------------------
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/the-crossover-${Environment}-api
+      RetentionInDays: !Ref LogRetentionDays
+
+  NotifyLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/the-crossover-${Environment}-notify
+      RetentionInDays: !Ref LogRetentionDays
+
+  FunctionErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub the-crossover-${Environment}-lambda-errors
+      MetricName: Errors
+      Namespace: AWS/Lambda
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+
+  NotifyDLQAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub the-crossover-${Environment}-notify-dlq-visible
+      MetricName: ApproximateNumberOfMessagesVisible
+      Namespace: AWS/SQS
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt NotifyDLQ.QueueName
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+
+Outputs:
+  ApiUrl:
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  UserPoolId:
+    Value: !Ref UserPool
+  NotifyTopicArn:
+    Value: !Ref NotifyTopic
+  NotifyQueueUrl:
+    Value: !Ref NotifyQueue

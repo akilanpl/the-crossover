@@ -1,0 +1,47 @@
+openapi: 3.0.3
+info:
+  title: The CrossOver Application API
+  version: 1.0.0
+  description: >
+    Authenticated passenger-journey backend. All /v1 routes require a
+    Cognito JWT (sub claim becomes journey owner). Timestamps are
+    timezone-aware ISO-8601. Null means unknown, never zero.
+    P(miss) is always NOT_CALIBRATED.
+servers:
+  - url: https://{apiId}.execute-api.{region}.amazonaws.com
+paths:
+  /v1/journeys:
+    post:
+      summary: Register and validate a journey
+      responses:
+        "201": {description: registered ACTIVE journey}
+        "409": {description: journey_id already registered}
+        "422": {description: route/schedule invalid (INVALID, never monitored)}
+  /v1/journeys/{journey_id}:
+    get:
+      summary: Current passenger-facing state
+      responses:
+        "200": {description: journey plus last_status summary}
+        "404": {description: no such journey for this owner}
+    delete:
+      summary: Cancel/deactivate a journey
+      responses:
+        "200": {description: journey moved to CANCELLED}
+        "409": {description: terminal journey or version conflict}
+  /v1/journeys/{journey_id}/events:
+    get:
+      summary: Alert and event history with notification groups
+      responses:
+        "200": {description: events plus groups}
+  /v1/journeys/{journey_id}/outcome:
+    post:
+      summary: Submit a caller-supplied actual outcome
+      responses:
+        "201": {description: outcome recorded with deterministic id}
+        "409": {description: outcome already recorded}
+  /health:
+    get:
+      summary: Dependency health (no auth, no secrets)
+      responses:
+        "200": {description: all dependencies ok}
+        "503": {description: a dependency reports error}
