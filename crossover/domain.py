@@ -264,6 +264,7 @@ class Journey:
     caution_level: CautionLevel = CautionLevel.BALANCED
     boarding_cutoff_seconds: int = DEFAULT_BOARDING_CUTOFF_SECONDS
     notification_endpoint_ref: str = ""
+    owner_sub: str = ""
     created_at: dt.datetime = dataclasses.field(default_factory=utcnow)
     updated_at: dt.datetime = dataclasses.field(default_factory=utcnow)
 
