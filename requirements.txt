@@ -1,0 +1,5 @@
+# Runtime dependencies for the deployed Lambda functions.
+# None beyond what the AWS Python 3.12 runtime already provides:
+# boto3/botocore ship with the runtime, and all application code
+# otherwise uses the standard library. Keep dev-only packages
+# (see requirements-dev.txt) out of this file.

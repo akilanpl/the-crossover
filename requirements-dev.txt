@@ -1,0 +1,5 @@
+# Test/dev dependencies. Everything the suite imports that is not
+# in the standard library. boto3 (Lambda handlers) and pyarrow
+# (offline Parquet reads) are deliberately excluded: tests never
+# import them, and both fail closed with a clear error when absent.
+PyYAML>=6.0
