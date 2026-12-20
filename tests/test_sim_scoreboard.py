@@ -1,0 +1,173 @@
+"""Tests for crossover/sim_scoreboard.py (SIMULATED stress-test scoring).
+
+All fixtures are hand-built or read from the git-ignored synthetic
+corridor; no real provider data is involved.
+"""
+
+import csv
+import datetime as dt
+import unittest
+
+from crossover import sim_scoreboard as board
+
+SIM_ROOT = "data/simulated/corridor_sim_v1"
+
+TINY_STATS = {"n": 60, "mean": 5.0, "std": 8.0,
+              "q10": -4.0, "q50": 4.0, "q90": 16.0}
+TINY_T2 = {"n": 60, "mean": 6.0, "std": 7.0,
+           "q10": -2.0, "q50": 5.0, "q90": 15.0}
+
+
+def _stops():
+    base = dt.datetime(2026, 1, 5, 6, 0, tzinfo=dt.timezone.utc)
+    return [
+        {"delay": 5.0, "remaining": 8,
+         "sched_ts": base, "report_ts": base + dt.timedelta(minutes=2),
+         "age": 2.0},
+        {"delay": 25.0, "remaining": 5,
+         "sched_ts": base + dt.timedelta(minutes=40),
+         "report_ts": base + dt.timedelta(minutes=42), "age": 2.0},
+    ]
+
+
+def _label(base):
+    return {"hub_sched_arrival": base}
+
+
+class NaiveRuleTest(unittest.TestCase):
+    def test_threshold_math(self):
+        # buffer 30, transfer 8, cutoff 120s -> naive fires above 20.
+        base = dt.datetime(2026, 1, 5, 6, 0, tzinfo=dt.timezone.utc)
+        out = board.score_run(
+            "FIXT", _stops(), _label(base + dt.timedelta(hours=7)),
+            buffer_minutes=30, method="L1", transfer_minutes=8.0,
+            cutoff_seconds=120, t1_stats=TINY_STATS, t2_stats=TINY_T2,
+            buckets=None, prior=None, seed=99)
+        self.assertIsNotNone(out["first_naive"])
+        self.assertEqual(out["first_naive"]["stops_remaining"], 5)
+        self.assertEqual(
+            out["first_naive"]["report_ts"],
+            (base + dt.timedelta(minutes=42)).isoformat())
+
+    def test_no_naive_below_threshold(self):
+        base = dt.datetime(2026, 1, 5, 6, 0, tzinfo=dt.timezone.utc)
+        stops = [_stops()[0]]
+        out = board.score_run(
+            "FIXT", stops, _label(base + dt.timedelta(hours=7)),
+            buffer_minutes=30, method="L1", transfer_minutes=8.0,
+            cutoff_seconds=120, t1_stats=TINY_STATS, t2_stats=TINY_T2,
+            buckets=None, prior=None, seed=99)
+        self.assertIsNone(out["first_naive"])
+
+
+class DeterminismAndGateTest(unittest.TestCase):
+    def test_same_seed_same_p(self):
+        base = dt.datetime(2026, 1, 5, 6, 0, tzinfo=dt.timezone.utc)
+        kwargs = dict(
+            buffer_minutes=30, method="L1", transfer_minutes=8.0,
+            cutoff_seconds=120, t1_stats=TINY_STATS, t2_stats=TINY_T2,
+            buckets=None, prior=None, seed=99)
+        first = board.score_run(
+            "FIXT", _stops(), _label(base + dt.timedelta(hours=7)),
+            **kwargs)
+        second = board.score_run(
+            "FIXT", _stops(), _label(base + dt.timedelta(hours=7)),
+            **kwargs)
+        self.assertEqual(first["last_p"], second["last_p"])
+        self.assertIsNotNone(first["last_p"])
+
+    def test_sub_minimum_draws_unusable(self):
+        # The frozen 1600-minimum-valid rule applies to stress-test
+        # replay too: 100 draws can never yield a usable probability.
+        base = dt.datetime(2026, 1, 5, 6, 0, tzinfo=dt.timezone.utc)
+        out = board.score_run(
+            "FIXT", _stops(), _label(base + dt.timedelta(hours=7)),
+            buffer_minutes=30, method="L1", transfer_minutes=8.0,
+            cutoff_seconds=120, t1_stats=TINY_STATS, t2_stats=TINY_T2,
+            buckets=None, prior=None, seed=99,
+            n_samples=100, min_valid=1600)
+        self.assertIsNone(out["last_p"])
+        self.assertEqual(out["usable_evals"], 0)
+
+
+class SummarizeCellTest(unittest.TestCase):
+    def test_hand_computed_metrics(self):
+        rows = [
+            {"alerted": True, "miss": True, "p": 0.8,
+             "lead_model": 60.0, "lead_naive": 40.0},
+            {"alerted": True, "miss": False, "p": 0.6,
+             "lead_model": 30.0, "lead_naive": 20.0},
+            {"alerted": False, "miss": True, "p": 0.2,
+             "lead_model": None, "lead_naive": 10.0},
+            {"alerted": False, "miss": False, "p": 0.1,
+             "lead_model": None, "lead_naive": None},
+            {"alerted": False, "miss": False, "p": None,
+             "lead_model": None, "lead_naive": None},
+        ]
+        cell = board.summarize_cell(rows)
+        self.assertEqual(cell["n"], 5)
+        self.assertEqual(cell["misses"], 2)
+        self.assertEqual((cell["tp"], cell["fp"], cell["fn"]), (1, 1, 1))
+        self.assertAlmostEqual(cell["precision"], 0.5)
+        self.assertAlmostEqual(cell["recall"], 0.5)
+        self.assertAlmostEqual(cell["fa_per_journey"], 0.2)
+        # Brier over the 4 usable rows: (0.04+0.36+0.64+0.01)/4.
+        self.assertAlmostEqual(cell["brier"], 0.2625)
+        self.assertAlmostEqual(cell["mean_lead_model"], 45.0)
+        self.assertAlmostEqual(cell["mean_lead_naive"], 70.0 / 3.0)
+
+    def test_empty_cell(self):
+        cell = board.summarize_cell([])
+        self.assertIsNone(cell["precision"])
+        self.assertIsNone(cell["recall"])
+        self.assertIsNone(cell["brier"])
+
+
+class ScoreboardCliTest(unittest.TestCase):
+    def test_scoreboard_rejects_real_pair(self):
+        from crossover import alert_backtest
+        import io
+        from contextlib import redirect_stdout
+        with redirect_stdout(io.StringIO()):
+            code = alert_backtest.main(
+                ["--pair", "real", "--scoreboard", "--out-dir", "/tmp"])
+        self.assertEqual(code, 2)
+
+    def test_scoreboard_writes_report(self):
+        import json
+        import os
+        import tempfile
+        from unittest import mock
+        from crossover import alert_backtest
+        import io
+        from contextlib import redirect_stdout
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch(
+                    "crossover.sim_scoreboard.run_scoreboard",
+                    return_value={"by_split": {"val": {}},
+                                  "transfer_minutes": 8.0,
+                                  "cutoff_seconds": 120}) as mocked:
+                with redirect_stdout(io.StringIO()):
+                    code = alert_backtest.main(
+                        ["--pair", "sim", "--scoreboard",
+                         "--out-dir", tmp])
+                self.assertEqual(code, 0)
+                self.assertTrue(os.path.exists(
+                    os.path.join(tmp, "sim_alert_scoreboard.json")))
+        mocked.assert_called_once()
+
+
+class FactMapCoverageTest(unittest.TestCase):
+    def test_every_manifest_fact_type_mapped(self):
+        seen = set()
+        with open(f"{SIM_ROOT}/journey_labels.csv", newline="") as handle:
+            for row in csv.DictReader(handle):
+                if row["hard_fact_type"]:
+                    seen.add(row["hard_fact_type"])
+        self.assertTrue(seen)
+        for fact_type in seen:
+            self.assertIn(fact_type, board.FACT_MAP)
+
+
+if __name__ == "__main__":
+    unittest.main()

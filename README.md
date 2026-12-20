@@ -42,6 +42,24 @@ The project follows the consolidated Phase 0–6 roadmap (see `docs/specificatio
 - Every retained value records source, observation time, fetch time, provenance (`LIVE`, `ESTIMATED`, `REPLAY`, `SIMULATED`), and quality.
 - All RailRadar usage passes through an atomic quota manager with a verified hard cap; tests use replay fixtures and fakes, never live quota.
 
+## Synthetic stress test (SIMULATED, not validation)
+
+On the synthetic SIM-T1 → SIM-T2 corridor (fog-driven misses; test split:
+116 delay runs with 17 misses, plus 9 hard-fact runs), with the policy
+thresholds as-is and a fixed assumed 8-minute transfer:
+
+| Buffer | Method | Precision | Recall | Model lead (min) | Naive lead (min) |
+|---|:---:|:---:|:---:|:---:|:---:|
+| 15 | L2 | 0.26 | 0.94 | 300 | 353 |
+| 30 | L2 | 0.59 | 0.76 | 245 | 303 |
+| 60 | L2 | 1.00 | 0.24 | 229 | 280 |
+| any | L2b | — | 0.00 | — | — |
+
+Caveat: every input is fabricated by a local generator, so this table measures
+only self-consistency under stress — it is not validation, and L2b's zero
+recall means it must stay out of any alerting default. Full grid:
+[sim_alert_scoreboard.md](docs/backtest/sim_alert_scoreboard.md).
+
 ## Local setup
 
 1. Copy `.env.example` to `.env` and fill in local-only values. The file is git-ignored; real credentials must never be committed.

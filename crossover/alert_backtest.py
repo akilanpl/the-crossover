@@ -401,6 +401,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out-dir", required=True)
     parser.add_argument("--transfer-minutes", type=float, default=None)
     parser.add_argument("--cutoff-seconds", type=int, default=None)
+    parser.add_argument("--scoreboard", action="store_true",
+                        help="sim pair only: per-stop policy replay grid "
+                             "with hard-fact rows (minutes, SIMULATED)")
     args = parser.parse_args(argv)
     try:
         pair = get_pair(args.pair)
@@ -412,6 +415,20 @@ def main(argv: list[str] | None = None) -> int:
                 else pair["transfer_minutes"])
     cutoff = (args.cutoff_seconds if args.cutoff_seconds is not None
               else pair["cutoff_seconds"])
+    if args.scoreboard:
+        if args.pair != "sim":
+            print("scoreboard mode supports only --pair sim")
+            return 2
+        from crossover import sim_scoreboard as scoreboard_mod
+        report = scoreboard_mod.run_scoreboard(
+            pair["sim_root"], transfer_minutes=transfer,
+            cutoff_seconds=cutoff)
+        os.makedirs(args.out_dir, exist_ok=True)
+        with open(os.path.join(args.out_dir, "sim_alert_scoreboard.json"),
+                  "w", encoding="utf-8") as handle:
+            json.dump(report, handle, indent=1, sort_keys=True, default=str)
+        print("scoreboard splits=" + ",".join(sorted(report["by_split"])))
+        return 0
     try:
         if args.pair == "sim":
             days = load_sim_days(pair["sim_root"], pair=pair)
