@@ -48,6 +48,7 @@ class Request:
     body: dict
     requester_sub: str = ""
     request_id: str = ""
+    claims: dict = dataclasses.field(default_factory=dict)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -282,6 +283,139 @@ def submit_outcome(request: Request, store) -> Response:
                        "this outcome was already recorded")
     return Response(201, {"outcome_id": recorded.outcome_id,
                           "outcome": recorded.outcome.value})
+
+
+MANUAL_FACT_SOURCES = frozenset({
+    "MANUAL_NTES", "MANUAL_STATION_ANNOUNCEMENT"})
+ADMIN_GROUP = "admin"
+
+
+def _evidence_to_dict(evidence) -> dict:
+    raw = dataclasses.asdict(evidence)
+    for key, value in list(raw.items()):
+        if isinstance(value, dt.datetime):
+            raw[key] = value.isoformat()
+    return raw
+
+
+def _evidence_from_dict(raw: dict):
+    from crossover import hardfacts as hardfacts_mod
+    data = dict(raw)
+    for key in ("source_observed_at_utc", "actual_departure_at_utc"):
+        if isinstance(data.get(key), str):
+            data[key] = _utc(data[key], key)
+    return hardfacts_mod.HardFactEvidence(**data)
+
+
+def submit_hard_fact(request: Request, store) -> Response:
+    """POST /v1/journeys/{journey_id}/hard-facts (manual sources only)."""
+    from crossover import hardfacts as hardfacts_mod
+    record = _owned_journey(request, store)
+    journey = record.journey
+    body = request.body or {}
+    source = str(body.get("source_namespace", ""))
+    if source not in MANUAL_FACT_SOURCES:
+        raise ApiError(400, "invalid_fact_source",
+                       "hard facts accept only MANUAL_NTES or "
+                       "MANUAL_STATION_ANNOUNCEMENT")
+    if body.get("delay_minutes") is not None and not body.get(
+            "operational_event_type"):
+        raise ApiError(400, "delay_is_not_a_fact",
+                       "a delay value alone can never create a hard fact")
+    try:
+        candidate = _evidence_from_dict({
+            "train_role": str(body.get("train_role", "")),
+            "operational_event_type": str(
+                body.get("operational_event_type", "")),
+            "train_run_id": str(body.get("train_run_id", "")),
+            "journey_id": journey.journey_id,
+            "transfer_station_code": journey.transfer_station_code,
+            "source_namespace": source,
+            "source_fact_key": str(body.get("source_fact_key", "")),
+            "source_observed_at_utc": body.get("source_observed_at_utc"),
+            "event_station_code": str(body.get("event_station_code", "")),
+            "termination_station_sequence": body.get(
+                "termination_station_sequence"),
+            "transfer_stop_sequence": body.get("transfer_stop_sequence"),
+            "route_serves_transfer": body.get("route_serves_transfer"),
+            "booked_leg_requires_downstream": bool(
+                body.get("booked_leg_requires_downstream", False)),
+            "actual_departure_at_utc": body.get("actual_departure_at_utc"),
+            "corroborated": bool(body.get("corroborated", False)),
+            "verification_provenance": str(
+                body.get("verification_provenance", "")),
+        })
+        accepted = hardfacts_mod.accept(
+            candidate,
+            transfer_station_code=journey.transfer_station_code,
+            expected_train1_run_id=journey.train1_run_key,
+            expected_train2_run_id=journey.train2_run_key,
+            expected_service_date=journey.service_date,
+            transfer_stop_sequence=body.get("transfer_stop_sequence"))
+    except (ApiError, ValueError, PolicyError, TypeError) as exc:
+        raise ApiError(400, "fact_rejected", str(exc))
+    pending = list((record.last_status or {}).get("pending_facts", []))
+    pending.append(_evidence_to_dict(candidate))
+    try:
+        store.update_journey(journey, record.version,
+                             {**(record.last_status or {}),
+                              "pending_facts": pending})
+    except ConflictError:
+        raise ApiError(409, "version_conflict",
+                       "journey changed; refetch and retry")
+    return Response(201, {"hard_fact_id": accepted.hard_fact_id,
+                          "reason": accepted.normalized_reason_code})
+
+
+def submit_correction(request: Request, store) -> Response:
+    """POST /v1/journeys/{journey_id}/corrections (operator-only)."""
+    from crossover import corrections as corrections_mod
+    record = _owned_journey(request, store)
+    groups = (request.claims or {}).get("cognito:groups", [])
+    if ADMIN_GROUP not in (groups if isinstance(groups, list) else []):
+        raise ApiError(403, "operator_only",
+                       "corrections require the admin group")
+    body = request.body or {}
+    ledger = corrections_mod.CorrectionLedger()
+    for raw in (record.last_status or {}).get("corrections", []):
+        data = dict(raw)
+        if isinstance(data.get("recorded_at"), str):
+            data["recorded_at"] = _utc(data["recorded_at"], "recorded_at")
+        entry = corrections_mod.FactCorrection(**data)
+        ledger.corrections[entry.hard_fact_id] = entry
+    replacement = None
+    if body.get("replacement") is not None:
+        if not isinstance(body["replacement"], dict):
+            raise ApiError(400, "invalid_replacement",
+                           "replacement must be an evidence object")
+        try:
+            replacement = _evidence_from_dict({
+                **body["replacement"], "journey_id": record.journey.journey_id,
+                "transfer_station_code":
+                    record.journey.transfer_station_code})
+        except (ValueError, TypeError) as exc:
+            raise ApiError(400, "invalid_replacement", str(exc))
+    try:
+        correction, _ = corrections_mod.submit_correction(
+            ledger=ledger, hard_fact_id=str(body.get("hard_fact_id", "")),
+            journey_id=record.journey.journey_id,
+            action=str(body.get("action", "")),
+            operator_id=request.requester_sub,
+            reason=str(body.get("reason", "")),
+            replacement=replacement, expected_journey=record.journey)
+    except PolicyError as exc:
+        raise ApiError(400, "correction_rejected", str(exc))
+    stored = list((record.last_status or {}).get("corrections", []))
+    stored.append(_evidence_to_dict(correction))
+    try:
+        store.update_journey(record.journey, record.version,
+                             {**(record.last_status or {}),
+                              "corrections": stored})
+    except ConflictError:
+        raise ApiError(409, "version_conflict",
+                       "journey changed; refetch and retry")
+    return Response(201, {"correction_id": correction.correction_id,
+                          "action": correction.action})
 
 
 def _provenance(value: str):

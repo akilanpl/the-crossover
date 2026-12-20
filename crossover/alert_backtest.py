@@ -268,6 +268,60 @@ def sweep(days: list[HistoryDay], *, buffers=BUFFERS_MINUTES,
     }
 
 
+def reliability(days: list[HistoryDay], *, buffer_minutes: float = 30.0,
+                  transfer_minutes: float, cutoff_seconds: int,
+                  seed: int = BACKTEST_SEED) -> dict:
+    """Reliability of replay P(miss) on the later half of days.
+
+    Time-ordered split: first half is the untouched past, metrics run
+    on the second half only. Uses calibration.py measurement only;
+    nothing is fitted and nothing is promoted: status stays
+    REPLAY-COUNTERFACTUAL and any P(miss) remains NOT_CALIBRATED.
+    """
+    from crossover.calibration import (
+        brier_score, expected_calibration_error, reliability_table)
+    ordered = sorted(days, key=lambda d: d.service_date)
+    held = ordered[len(ordered) // 2:]
+    probs, labels = [], []
+    for day in held:
+        feared = evaluate_day(day, buffer_minutes=buffer_minutes,
+                              transfer_minutes=transfer_minutes, seed=seed)
+        if not feared["usable"] or feared["p_miss"] is None:
+            continue
+        probs.append(feared["p_miss"])
+        labels.append(1 if label_miss(
+            day, transfer_minutes=transfer_minutes,
+            cutoff_seconds=cutoff_seconds) else 0)
+    if not probs:
+        return {"status": STATUS_LABEL, "n": 0, "table": [],
+                "ece": None, "brier": None}
+    return {
+        "status": STATUS_LABEL,
+        "n": len(probs),
+        "buffer_minutes": buffer_minutes,
+        "table": reliability_table(probs, labels, bins=5),
+        "ece": expected_calibration_error(probs, labels, bins=5),
+        "brier": brier_score(probs, labels),
+    }
+
+
+def reliability_markdown(report: dict) -> str:
+    """Markdown reliability table; counts always reconcile to n."""
+    lines = ["| bin | mean forecast | empirical rate | count |",
+             "|---|---|---:|---:|"]
+    for row in report.get("table", []):
+        low, high = row["bin"]
+        mean = "n/a" if row["mean_forecast"] is None \
+            else f"{row['mean_forecast']:.3f}"
+        rate = "n/a" if row["empirical_rate"] is None \
+            else f"{row['empirical_rate']:.3f}"
+        lines.append(f"| [{low:.1f}, {high:.1f}] | {mean} | {rate} | "
+                     f"{row['count']} |")
+    lines.append(f"\nn={report.get('n')}, ece={report.get('ece')}, "
+                 f"brier={report.get('brier')}")
+    return "\n".join(lines) + "\n"
+
+
 def markdown_table(result: dict) -> str:
     """Markdown summary table; every number traceable to results JSON."""
     lines = ["| buffer | days | miss | alerts | TP | FP | precision | recall | "
@@ -319,6 +373,15 @@ def main(argv: list[str] | None = None) -> int:
             f"{args.transfer_minutes:g} min, cutoff "
             f"{args.cutoff_seconds} s. Not passenger calibration.\n\n"
             + markdown_table(result))
+    rel = reliability(days, transfer_minutes=args.transfer_minutes,
+                      cutoff_seconds=args.cutoff_seconds)
+    with open(os.path.join(args.out_dir, "reliability.md"),
+              "w", encoding="utf-8") as handle:
+        handle.write(
+            "# Sweep reliability (REPLAY-COUNTERFACTUAL)\n\n"
+            "Measurement only: no calibrator fitted, nothing promoted, "
+            "P(miss) stays NOT_CALIBRATED.\n\n"
+            + reliability_markdown(rel))
     print(f"days={result['n_days']} buffers={result['buffers_minutes']}")
     return 0
 

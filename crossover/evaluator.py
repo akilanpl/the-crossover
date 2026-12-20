@@ -133,6 +133,84 @@ def _bundle(estimate: DelayEstimate, stored: dict | None = None):
         fetched_at=_instant(stored.get("fetched_at")))
 
 
+def _load_facts(last_status: dict, journey):
+    """Rebuild active hard facts from persisted pending facts."""
+    from crossover import corrections as corrections_mod
+    from crossover import hardfacts as hardfacts_mod
+    pending = []
+    for raw in last_status.get("pending_facts", []) or []:
+        data = dict(raw)
+        for key in ("source_observed_at_utc", "actual_departure_at_utc"):
+            if isinstance(data.get(key), str):
+                try:
+                    data[key] = dt.datetime.fromisoformat(data[key])
+                except ValueError:
+                    data[key] = None
+        try:
+            pending.append(hardfacts_mod.HardFactEvidence(**data))
+        except (TypeError, ValueError):
+            continue
+    ledger = corrections_mod.CorrectionLedger()
+    for raw in last_status.get("corrections", []) or []:
+        data = dict(raw)
+        if isinstance(data.get("recorded_at"), str):
+            try:
+                data["recorded_at"] = dt.datetime.fromisoformat(
+                    data["recorded_at"])
+            except ValueError:
+                continue
+        try:
+            entry = corrections_mod.FactCorrection(**data)
+        except TypeError:
+            continue
+        ledger.corrections[entry.hard_fact_id] = entry
+    return ledger.active_facts(pending)
+
+
+def _live_departure_fact(obs2: dict | None, journey):
+    """Observed Train 2 actual departure becomes a hard fact candidate.
+
+    Only when the stored observation carries both the departure
+    instant and an explicit corroboration flag; anything less yields
+    no fact. Acceptance still runs the frozen scope/route proofs.
+    """
+    from crossover import hardfacts as hardfacts_mod
+    if not obs2 or not obs2.get("actual_departure_at_utc"):
+        return None
+    if obs2.get("corroborated") is not True:
+        return None
+    try:
+        instant = dt.datetime.fromisoformat(
+            str(obs2["actual_departure_at_utc"]))
+    except ValueError:
+        return None
+    if instant.tzinfo is None:
+        return None
+    candidate = hardfacts_mod.HardFactEvidence(
+        train_role="TRAIN2",
+        operational_event_type="DEPARTED_TRANSFER_STATION",
+        train_run_id=journey.train2_run_key,
+        journey_id=journey.journey_id,
+        transfer_station_code=journey.transfer_station_code,
+        source_namespace="LIVE_OBSERVATION",
+        source_fact_key=f"live-dep-{obs2.get('observation_id', 'unknown')}",
+        source_observed_at_utc=instant,
+        event_station_code=journey.transfer_station_code,
+        actual_departure_at_utc=instant,
+        corroborated=True,
+        verification_provenance="stored-observation")
+    try:
+        hardfacts_mod.accept(
+            candidate,
+            transfer_station_code=journey.transfer_station_code,
+            expected_train1_run_id=journey.train1_run_key,
+            expected_train2_run_id=journey.train2_run_key,
+            expected_service_date=journey.service_date)
+    except Exception:  # noqa: BLE001 — insufficient proof means no fact
+        return None
+    return candidate
+
+
 def _jsonable(value):
     if isinstance(value, dt.datetime):
         return value.isoformat()
@@ -269,9 +347,17 @@ def run_evaluation(journey_id: str, *, store, observations, sqs,
     bundle1 = _bundle(est1, obs1)
     bundle2 = _bundle(est2, obs2)
 
+    from crossover import corrections as corrections_mod
+    from crossover import hardfacts as hardfacts_mod
     from crossover import notify as notify_mod
     outbox = notify_mod.InMemoryOutbox()
     policy_state = _restore_state(journey_id, saved_state)
+    facts = _load_facts(last_status, journey)
+    live_fact = _live_departure_fact(obs2, journey)
+    if live_fact is not None and all(
+            f.get("source_fact_key") != live_fact.source_fact_key
+            for f in (last_status.get("pending_facts", []) or [])):
+        facts.append(live_fact)
     try:
         result = usecase_mod.evaluate_journey(
             journey, policy_state,
@@ -279,8 +365,8 @@ def run_evaluation(journey_id: str, *, store, observations, sqs,
             transfer_median_seconds=None,
             transfer_p90_seconds=p90,
             schedule_snapshot_id=journey.schedule_snapshot_id,
-            model_version="L1", outbox=outbox, evaluated_at=instant,
-            replay_mode=replay)
+            model_version="L1", facts=facts, outbox=outbox,
+            evaluated_at=instant, replay_mode=replay)
     except (ValueError, PolicyError) as exc:
         return {"ok": False, "reason": f"evaluation_failed:{exc}"}
 
@@ -293,7 +379,8 @@ def run_evaluation(journey_id: str, *, store, observations, sqs,
             result.journey, record.version,
             {**last_status,
              "policy_state": _save_state(policy_state),
-             "processed_eval_ids": kept_ids})
+             "processed_eval_ids": kept_ids,
+             "pending_facts": []})
     except ConflictError:
         return {"ok": False, "reason": "version_conflict"}
     new_groups = 0

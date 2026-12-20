@@ -33,6 +33,7 @@ def _request(event):
         parsed = json.loads(body) if isinstance(body, str) else body
     except ValueError:
         parsed = {}
+    claims = ctx if isinstance(ctx, dict) else {}
     return api_mod.Request(
         method=event.get("httpMethod", event.get("requestContext", {}).get(
             "http", {}).get("method", "GET")),
@@ -41,7 +42,8 @@ def _request(event):
         query=event.get("queryStringParameters") or {},
         body=parsed if isinstance(parsed, dict) else {},
         requester_sub=str(ctx.get("sub", "")),
-        request_id=event.get("requestContext", {}).get("requestId", ""))
+        request_id=event.get("requestContext", {}).get("requestId", ""),
+        claims=claims)
 
 
 def _response(result):
@@ -70,6 +72,12 @@ def lambda_handler(event, context):
         elif method == "POST" and journey_id and request.path.endswith(
                 "/outcome"):
             result = api_mod.submit_outcome(request, store)
+        elif method == "POST" and journey_id and request.path.endswith(
+                "/hard-facts"):
+            result = api_mod.submit_hard_fact(request, store)
+        elif method == "POST" and journey_id and request.path.endswith(
+                "/corrections"):
+            result = api_mod.submit_correction(request, store)
         elif method == "GET" and request.path == "/health":
             result = api_mod.health(
                 request, {"dynamodb": lambda: _tables()})

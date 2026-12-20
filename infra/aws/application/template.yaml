@@ -281,6 +281,18 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /v1/journeys/{journey_id}/outcome
             Method: POST
+        SubmitHardFact:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /v1/journeys/{journey_id}/hard-facts
+            Method: POST
+        SubmitCorrection:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /v1/journeys/{journey_id}/corrections
+            Method: POST
         Health:
           Type: HttpApi
           Properties:

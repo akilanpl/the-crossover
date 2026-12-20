@@ -367,5 +367,200 @@ class CalibrationTests(unittest.TestCase):
             CAL.quantile_coverage([5.0, 7.0], [4.0, 9.0], 0.5), 0.5)
 
 
+def fact_body(**kw):
+    body = {"train_role": "TRAIN1", "operational_event_type": "CANCELLED",
+            "train_run_id": "R1", "source_namespace": "MANUAL_NTES",
+            "source_fact_key": "NTES-1",
+            "source_observed_at_utc": T0.isoformat(),
+            "event_station_code": "KPD", "corroborated": True,
+            "verification_provenance": "ops-double-check"}
+    body.update(kw)
+    return body
+
+
+def registered_store():
+    import tests.phase5_support as S
+    import dataclasses
+    from crossover.enums import LifecycleStatus
+    store = D.MemoryAppStore()
+    journey = dataclasses.replace(
+        S.journey(), owner_sub="user-1",
+        lifecycle_status=LifecycleStatus.ACTIVE)
+    store.create_journey(journey, {"registered": True})
+    return store
+
+
+class HardFactRoutes(unittest.TestCase):
+    def test_fact_accepted_then_applied_on_cycle(self):
+        from crossover import evaluator as E
+        store = registered_store()
+        res = API.submit_hard_fact(
+            req("POST", params={"journey_id": "J1"}, body=fact_body()),
+            store)
+        self.assertEqual(res.status, 201)
+        self.assertIn("hard_fact_id", res.body)
+
+        class SQS:
+            def __init__(self):
+                self.sent = []
+
+            def send_message(self, QueueUrl, MessageBody):
+                self.sent.append(MessageBody)
+
+        sqs = SQS()
+        by_run = {
+            "R1": {"delay_mean": 9.0, "delay_sigma": 8.0,
+                   "observation_id": "o1", "provenance": "LIVE",
+                   "confidence": "HIGH",
+                   "source_observed_at": T0.isoformat(),
+                   "fetched_at": T0.isoformat()},
+            "R2": {"delay_mean": 12.0, "delay_sigma": 5.0,
+                   "observation_id": "o2", "provenance": "LIVE",
+                   "confidence": "HIGH",
+                   "source_observed_at": T0.isoformat(),
+                   "fetched_at": T0.isoformat()},
+        }
+        out = E.run_evaluation(
+            "J1", store=store, observations=E.DictObservations(by_run),
+            sqs=sqs, queue_url="q", now=T0)
+        self.assertTrue(out["ok"])
+        record = store.get_journey("J1")
+        self.assertEqual(record.journey.risk_tier.value, "ACT_NOW")
+        self.assertEqual(
+            record.last_status.get("pending_facts", []), [])
+
+    def test_delay_alone_rejected(self):
+        store = registered_store()
+        with self.assertRaises(API.ApiError) as ctx:
+            API.submit_hard_fact(
+                req("POST", params={"journey_id": "J1"},
+                    body={"delay_minutes": 90}), store)
+        self.assertEqual(ctx.exception.status, 400)
+
+    def test_wrong_source_and_run_rejected(self):
+        store = registered_store()
+        with self.assertRaises(API.ApiError) as ctx:
+            API.submit_hard_fact(
+                req("POST", params={"journey_id": "J1"},
+                    body=fact_body(source_namespace="LIVE_OBSERVATION")),
+                store)
+        self.assertEqual(ctx.exception.code, "invalid_fact_source")
+        with self.assertRaises(API.ApiError) as ctx:
+            API.submit_hard_fact(
+                req("POST", params={"journey_id": "J1"},
+                    body=fact_body(train_run_id="OTHER")), store)
+        self.assertEqual(ctx.exception.code, "fact_rejected")
+
+    def test_foreign_owner_cannot_file(self):
+        store = registered_store()
+        with self.assertRaises(API.ApiError) as ctx:
+            API.submit_hard_fact(
+                req("POST", params={"journey_id": "J1"},
+                    body=fact_body(), sub="user-2"), store)
+        self.assertEqual(ctx.exception.status, 404)
+
+    def test_correction_requires_admin(self):
+        store = registered_store()
+        body = {"hard_fact_id": "F1", "action": "RETRACT",
+                "reason": "wrong run"}
+        with self.assertRaises(API.ApiError) as ctx:
+            API.submit_correction(
+                req("POST", params={"journey_id": "J1"}, body=body),
+                store)
+        self.assertEqual(ctx.exception.status, 403)
+        admin = req("POST", params={"journey_id": "J1"}, body=body)
+        admin = API.Request(method=admin.method, path=admin.path,
+                            path_params=admin.path_params, query={},
+                            body=body, requester_sub="user-1",
+                            request_id="r1",
+                            claims={"cognito:groups": ["admin"]})
+        res = API.submit_correction(admin, store)
+        self.assertEqual(res.status, 201)
+        self.assertEqual(res.body["action"], "RETRACT")
+
+    def test_live_departure_creates_fact(self):
+        from crossover import evaluator as E
+        store = registered_store()
+
+        class SQS:
+            def send_message(self, QueueUrl, MessageBody):
+                pass
+
+        by_run = {
+            "R1": {"delay_mean": 60.0, "delay_sigma": 8.0,
+                   "observation_id": "o1", "provenance": "LIVE",
+                   "confidence": "HIGH",
+                   "source_observed_at": T0.isoformat(),
+                   "fetched_at": T0.isoformat()},
+            "R2": {"delay_mean": 12.0, "delay_sigma": 5.0,
+                   "observation_id": "o2", "provenance": "LIVE",
+                   "confidence": "HIGH",
+                   "source_observed_at": T0.isoformat(),
+                   "fetched_at": T0.isoformat(),
+                   "actual_departure_at_utc":
+                       "2026-12-17T04:05:00+00:00",
+                   "corroborated": True},
+        }
+        out = E.run_evaluation(
+            "J1", store=store, observations=E.DictObservations(by_run),
+            sqs=SQS(), queue_url="q", now=T0)
+        self.assertTrue(out["ok"])
+        record = store.get_journey("J1")
+        self.assertEqual(record.journey.lifecycle_status.value, "MISSED")
+
+    def test_uncorroborated_departure_creates_no_fact(self):
+        from crossover import evaluator as E
+        store = registered_store()
+
+        class SQS:
+            def send_message(self, QueueUrl, MessageBody):
+                pass
+
+        by_run = {
+            "R1": {"delay_mean": 9.0, "delay_sigma": 8.0,
+                   "observation_id": "o1", "provenance": "LIVE",
+                   "confidence": "HIGH",
+                   "source_observed_at": T0.isoformat(),
+                   "fetched_at": T0.isoformat()},
+            "R2": {"delay_mean": 12.0, "delay_sigma": 5.0,
+                   "observation_id": "o2", "provenance": "LIVE",
+                   "confidence": "HIGH",
+                   "source_observed_at": T0.isoformat(),
+                   "fetched_at": T0.isoformat(),
+                   "actual_departure_at_utc":
+                       "2026-12-17T04:05:00+00:00"},
+        }
+        out = E.run_evaluation(
+            "J1", store=store, observations=E.DictObservations(by_run),
+            sqs=SQS(), queue_url="q", now=T0)
+        self.assertTrue(out["ok"])
+        record = store.get_journey("J1")
+        self.assertNotEqual(record.journey.lifecycle_status.value,
+                            "MISSED")
+
+
+class SweepReliability(unittest.TestCase):
+    def test_reliability_counts_reconcile(self):
+        from crossover import alert_backtest as AB
+        import datetime as _dt
+        base = _dt.datetime(2026, 11, 1, 3, 13,
+                            tzinfo=_dt.timezone.utc)
+        days = [AB.HistoryDay(
+            service_date=_dt.date(2026, 11, d), d1_sched_arrival=base,
+            d1_actual_arrival=base + _dt.timedelta(minutes=m),
+            d1_delay_minutes=m,
+            d2_sched_departure=base + _dt.timedelta(minutes=52),
+            d2_actual_departure=base + _dt.timedelta(minutes=52),
+            d2_delay_minutes=0.0)
+            for d, m in [(1, 60.0), (2, 5.0), (3, 15.0), (4, 40.0)]]
+        report = AB.reliability(days, transfer_minutes=20.0,
+                                cutoff_seconds=180)
+        self.assertEqual(report["status"], "REPLAY-COUNTERFACTUAL")
+        total = sum(row["count"] for row in report["table"])
+        self.assertEqual(total, report["n"])
+        self.assertGreaterEqual(report["ece"], 0.0)
+        self.assertLessEqual(report["ece"], 1.0)
+
+
 if __name__ == "__main__":
     unittest.main()
