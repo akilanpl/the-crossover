@@ -52,6 +52,36 @@ TRAIN2_BASE_SIGMA_MINUTES = _get_float("CROSSOVER_TRAIN2_SIGMA", 3.0)
 TRAIN2_UNCERTAINTY_GROWTH_PER_HOUR = _get_float(
     "CROSSOVER_TRAIN2_GROWTH", 4.0)
 
+# Corridor pair registry: ONE entry per pair. Switch pairs by name;
+# every consumer (alert_backtest, demo, fixtures) reads from here.
+PAIRS = {
+    "real": {
+        "train1_number": "12243", "train2_number": "12639",
+        "origin_code": "MAS", "transfer_station_code": "KPD",
+        "destination_code": "SBC", "scheduled_buffer_min": 52,
+        "transfer_minutes": 20.0, "cutoff_seconds": 180,
+        "history_csv": "local-data/dataset-candidate/train-coverage.csv",
+        "provenance": "REPLAY",
+    },
+    "sim": {
+        "train1_number": "SIM-T1", "train2_number": "SIM-T2",
+        "origin_code": "S1A", "transfer_station_code": "HUB",
+        "destination_code": "S2E", "scheduled_buffer_min": 30,
+        "transfer_minutes": 8.0, "cutoff_seconds": 120,
+        "sim_root": "data/simulated/corridor_sim_v1",
+        "provenance": "SIMULATED",
+    },
+}
+
+
+def get_pair(name: str) -> dict:
+    """Return a copy of one pair entry; unknown names raise."""
+    try:
+        return dict(PAIRS[name])
+    except KeyError:
+        raise ValueError(f"unknown pair: {name}")
+
+
 # Freshness and buffer rules.
 STALE_AFTER_MINUTES = _get_int("CROSSOVER_STALE_AFTER_MINUTES", 25)
 HIGH_FRESHNESS_MINUTES = _get_int("CROSSOVER_HIGH_FRESH_MINUTES", 10)

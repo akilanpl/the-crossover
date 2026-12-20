@@ -41,23 +41,25 @@ def entry(code, seq, halt=True):
     return StationScheduleEntry(station_code=code, sequence=seq, is_halt=halt)
 
 
-def snapshots():
+def snapshots(pair):
     kw = dict(source_namespace="DEMO", captured_at=T0,
               service_date=dt.date(2026, 12, 17),
               station_timezone="Asia/Kolkata",
               operator_namespace="DEMO")
+    hub, origin, dest = (pair["transfer_station_code"],
+                         pair["origin_code"], pair["destination_code"])
     t1 = ScheduleSnapshot(schedule_snapshot_id="demo-t1",
-                          train_number="12243", entries=(
-                              entry("MAS", 1), entry("KPD", 2)), **kw)
+                          train_number=pair["train1_number"], entries=(
+                              entry(origin, 1), entry(hub, 2)), **kw)
     t2 = ScheduleSnapshot(schedule_snapshot_id="demo-t2",
-                          train_number="12639", entries=(
-                              entry("KPD", 1), entry("SBC", 2)), **kw)
+                          train_number=pair["train2_number"], entries=(
+                              entry(hub, 1), entry(dest, 2)), **kw)
     return t1, t2
 
 
-def transfer_dist():
+def transfer_dist(pair):
     return T.build_transfer_distribution(T.TransferInputs(
-        station_code="KPD", familiarity="REGULAR",
+        station_code=pair["transfer_station_code"], familiarity="REGULAR",
         extra_time_required=False))
 
 
@@ -70,9 +72,9 @@ def estimate(role, event, mean, sigma, obs):
         confidence=DataConfidence.HIGH, observation_id=obs)
 
 
-DIST = transfer_dist()
-P90 = float(__import__("math").exp(
-    DIST.mu_log + 1.2815515655446004 * DIST.sigma_log))
+def transfer_p90(dist):
+    return float(__import__("math").exp(
+        dist.mu_log + 1.2815515655446004 * dist.sigma_log))
 
 
 def bundle(est, at, stale_min=2.0):
@@ -104,17 +106,29 @@ def summarize(label, result):
     return result
 
 
-def main():
+def main(argv=None):
+    import argparse
+    from crossover.config import get_pair
+    parser = argparse.ArgumentParser(description="Corridor demo replay.")
+    parser.add_argument("--pair", default="real")
+    pair = get_pair(parser.parse_args(argv).pair)
+    hub = pair["transfer_station_code"]
+    dist = transfer_dist(pair)
+    p90 = transfer_p90(dist)
+    print(json.dumps({"pair": pair["train1_number"] + "->" +
+                      pair["train2_number"] + " via " + hub,
+                      "provenance": pair["provenance"]}))
     journey = Journey(
         journey_id="DEMO-J1", train1_run_key="DEMO-R1",
-        train2_run_key="DEMO-R2", transfer_station_code="KPD",
-        train1_number="12243", train2_number="12639",
+        train2_run_key="DEMO-R2", transfer_station_code=hub,
+        train1_number=pair["train1_number"],
+        train2_number=pair["train2_number"],
         service_date=dt.date(2026, 12, 17),
         train1_scheduled_arrival=A1, train2_scheduled_departure=D2)
-    t1snap, t2snap = snapshots()
+    t1snap, t2snap = snapshots(pair)
     reg = G.register_journey(
         journey, train1_snapshot=t1snap, train2_snapshot=t2snap,
-        transfer_station_code="KPD", boarding_cutoff_seconds=180)
+        transfer_station_code=hub, boarding_cutoff_seconds=180)
     print(json.dumps({"step": "register", "registered": reg.registered,
                       "lifecycle": reg.journey.lifecycle_status.value,
                       "reason": reg.reason}))
@@ -127,13 +141,13 @@ def main():
         risk = R.evaluate_connection(R.RiskInputs(
             train1=e1,
             train2=estimate("TRAIN2", "DEPARTURE", 12.0, 5.0, "d2-" + obs),
-            transfer=DIST, scheduled_arrival_1_utc=A1,
+            transfer=dist, scheduled_arrival_1_utc=A1,
             scheduled_departure_2_utc=D2, seed=SEED))
         return U.evaluate_journey(
             journey, state, train1=bundle(e1, at), train2=bundle(
                 estimate("TRAIN2", "DEPARTURE", 12.0, 5.0, "d2-" + obs), at),
-            risk=risk, transfer=DIST, transfer_median_seconds=None,
-            transfer_p90_seconds=P90, schedule_snapshot_id="demo-t1",
+            risk=risk, transfer=dist, transfer_median_seconds=None,
+            transfer_p90_seconds=p90, schedule_snapshot_id="demo-t1",
             model_version="L1", facts=list(facts), outbox=box,
             alternatives=cands, destination_station_code=dest,
             evaluated_at=at)
@@ -154,9 +168,9 @@ def main():
     fact = H.HardFactEvidence(
         train_role="TRAIN1", operational_event_type="CANCELLED",
         train_run_id="DEMO-R1", journey_id="DEMO-J1",
-        transfer_station_code="KPD", source_namespace="MANUAL_NTES",
+        transfer_station_code=hub, source_namespace="MANUAL_NTES",
         source_fact_key="DEMO-cancel", source_observed_at_utc=T0,
-        event_station_code="KPD", corroborated=True,
+        event_station_code=hub, corroborated=True,
         verification_provenance="demo")
     out = evaluate(9.0, T0 + dt.timedelta(minutes=30), "h1", facts=[fact])
     summarize("hard-fact ACT_NOW (permanent lock)", out)

@@ -140,14 +140,21 @@ def manifest_hash(entries: list) -> str:
 
 
 def fit_platt(probabilities: list, labels: list,
-              manifest: list) -> CalibratorResult:
+              manifest: list, provenance: str = "LIVE") -> CalibratorResult:
     """1-D logistic (Platt) scaling with a minimum-sample gate.
 
-    Refuses below MIN_OUTCOMES_PLATT or single-class input. Returns
-    intercept/slope mapping raw p -> calibrated q via the logit
-    transform; never claims held-out performance (fields stay None
-    until `evaluate_calibrator` fills them).
+    Refuses below MIN_OUTCOMES_PLATT or single-class input, and
+    refuses REPLAY/SIMULATED labels outright: a calibrator fitted on
+    replay or synthetic labels would launder the model's own
+    assumptions into a calibration claim. Returns intercept/slope
+    mapping raw p -> calibrated q via the logit transform; never
+    claims held-out performance (fields stay None until
+    `evaluate_calibrator` fills them).
     """
+    if provenance != "LIVE":
+        raise ValueError(
+            "calibration requires genuine LIVE outcome labels, "
+            f"not {provenance}")
     _check_pairs(probabilities, labels)
     if len(labels) < MIN_OUTCOMES_PLATT:
         raise ValueError(

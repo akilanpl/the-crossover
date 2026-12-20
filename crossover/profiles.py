@@ -125,10 +125,17 @@ class DelayProfile:
                 and self.q90_minutes is not None)
 
 
+SIMULATED_REVISIONS = frozenset({"corridor_sim_v1"})
+
+
 def build_profile(scope: ProfileScope, samples: list[DelaySample],
                   filter_report: dict | None = None) -> DelayProfile:
     """Build a profile from audited samples strictly inside the scope."""
     for sample in samples:
+        if sample.dataset_revision in SIMULATED_REVISIONS \
+                or sample.dataset_revision.upper().startswith("SIM"):
+            raise ProfileError(
+                "SIMULATED samples must never enter real profiles")
         if (sample.train_number != scope.train_number
                 or sample.station_code != scope.station_code
                 or sample.event != scope.event

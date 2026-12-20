@@ -61,22 +61,23 @@ def _parse_instant(value: str, field: str) -> dt.datetime | None:
     return parsed if parsed.tzinfo is not None else None
 
 
-def load_days(csv_path: str) -> list[HistoryDay]:
+def load_days(csv_path: str, *, train1: str = "12243",
+              train2: str = "12639", station: str = "KPD") -> list[HistoryDay]:
     """Load same-date completed/reported corridor pairs from CSV."""
     if not os.path.exists(csv_path):
         raise BacktestDataError(f"dataset not found: {csv_path}")
     by_key: dict = {}
     with open(csv_path, newline="", encoding="utf-8") as handle:
         for row in csv.DictReader(handle):
-            if row.get("station_code") != "KPD" \
+            if row.get("station_code") != station \
                     or row.get("status") != "completed":
                 continue
             by_key[(row.get("train_number"), row.get("start_date"))] = row
     days = []
     dates = sorted({date for _, date in by_key})
     for date in dates:
-        first = by_key.get(("12243", date))
-        second = by_key.get(("12639", date))
+        first = by_key.get((train1, date))
+        second = by_key.get((train2, date))
         if not first or not second:
             continue
         if first.get("arrival_reported") != "True" \
@@ -121,8 +122,46 @@ def label_miss(day: HistoryDay, *, transfer_minutes: float,
     return ready > latest
 
 
+def load_sim_days(sim_root: str, *, pair: dict) -> list[HistoryDay]:
+    """Build HistoryDays from the SIMULATED corridor (stress test)."""
+    from crossover import sim_loader
+    corridor = sim_loader.load_sim_corridor(sim_root)
+    hub = {}
+    for obs in corridor.observations:
+        if obs.stop_code != pair["transfer_station_code"]:
+            continue
+        if obs.role == "T1" and obs.event == "ARR":
+            hub[(obs.run_id, "T1")] = obs
+        elif obs.role == "T2" and obs.event == "DEP":
+            hub[(obs.run_id, "T2")] = obs
+    days = []
+    for label in corridor.labels:
+        first = hub.get((label.run_id, "T1"))
+        second = hub.get((label.run_id, "T2"))
+        if first is None or second is None:
+            continue
+        if label.t1_hub_arr_delay_min is None \
+                or label.t2_hub_dep_delay_min is None:
+            continue
+        if first.actual_ts is None or second.actual_ts is None:
+            continue
+        days.append(HistoryDay(
+            service_date=label.service_date,
+            d1_sched_arrival=first.sched_ts,
+            d1_actual_arrival=first.actual_ts,
+            d1_delay_minutes=label.t1_hub_arr_delay_min,
+            d2_sched_departure=second.sched_ts,
+            d2_actual_departure=second.actual_ts,
+            d2_delay_minutes=label.t2_hub_dep_delay_min))
+    if not days:
+        raise BacktestDataError(f"no usable sim pairs in {sim_root}")
+    return sorted(days, key=lambda d: d.service_date)
+
+
 def evaluate_day(day: HistoryDay, *, buffer_minutes: float,
-                 transfer_minutes: float, seed: int = BACKTEST_SEED) -> dict:
+                 transfer_minutes: float, seed: int = BACKTEST_SEED,
+                 station_code: str = "KPD",
+                 provenance: str = "REPLAY") -> dict:
     """Two confirming evaluations for one day at one buffer.
 
     A fresh policy state per day keeps streaks within the day: alert
@@ -147,7 +186,7 @@ def evaluate_day(day: HistoryDay, *, buffer_minutes: float,
         train2_scheduled_departure=departure)
     dist = transfer_mod.build_transfer_distribution(
         transfer_mod.TransferInputs(
-            station_code="KPD", familiarity="REGULAR",
+            station_code=station_code, familiarity="REGULAR",
             extra_time_required=False))
     p90 = math.exp(dist.mu_log + 1.2815515655446004 * dist.sigma_log)
     outbox = notify_mod.InMemoryOutbox()
@@ -157,13 +196,13 @@ def evaluate_day(day: HistoryDay, *, buffer_minutes: float,
         est1 = DelayEstimate(
             train_role="TRAIN1", event="ARRIVAL", usable=True,
             mean_minutes=day.d1_delay_minutes, sigma_minutes=8.0,
-            mean_provenance=Provenance.REPLAY,
+            mean_provenance=Provenance(provenance),
             confidence=DataConfidence.DEGRADED,
             observation_id=f"d1-{day.service_date.isoformat()}-{tag}")
         est2 = DelayEstimate(
             train_role="TRAIN2", event="DEPARTURE", usable=True,
             mean_minutes=day.d2_delay_minutes, sigma_minutes=5.0,
-            mean_provenance=Provenance.REPLAY,
+            mean_provenance=Provenance(provenance),
             confidence=DataConfidence.DEGRADED,
             observation_id=f"d2-{day.service_date.isoformat()}-{tag}")
         risk = risk_mod.evaluate_connection(risk_mod.RiskInputs(
@@ -204,7 +243,8 @@ def naive_alert(day: HistoryDay, *, buffer_minutes: float,
 
 def sweep(days: list[HistoryDay], *, buffers=BUFFERS_MINUTES,
           transfer_minutes: float, cutoff_seconds: int,
-          seed: int = BACKTEST_SEED) -> dict:
+          seed: int = BACKTEST_SEED, station_code: str = "KPD",
+          provenance: str = "REPLAY", pair: str = "real") -> dict:
     """Per-buffer alert metrics with time-ordered split structure."""
     from crossover.backtest import expanding_splits
     dates = sorted({d.service_date for d in days})
@@ -219,7 +259,8 @@ def sweep(days: list[HistoryDay], *, buffers=BUFFERS_MINUTES,
                               cutoff_seconds=cutoff_seconds)
             feared = evaluate_day(day, buffer_minutes=buffer_minutes,
                                   transfer_minutes=transfer_minutes,
-                                  seed=seed)
+                                  seed=seed, station_code=station_code,
+                                  provenance=provenance)
             naive = naive_alert(day, buffer_minutes=buffer_minutes,
                                 transfer_minutes=transfer_minutes)
             lead = ((day.d2_actual_departure
@@ -258,6 +299,8 @@ def sweep(days: list[HistoryDay], *, buffers=BUFFERS_MINUTES,
         }
     return {
         "status": STATUS_LABEL,
+        "pair": pair,
+        "provenance": provenance,
         "buffers_minutes": list(buffers),
         "assumed_transfer_minutes": transfer_minutes,
         "boarding_cutoff_seconds": cutoff_seconds,
@@ -270,7 +313,8 @@ def sweep(days: list[HistoryDay], *, buffers=BUFFERS_MINUTES,
 
 def reliability(days: list[HistoryDay], *, buffer_minutes: float = 30.0,
                   transfer_minutes: float, cutoff_seconds: int,
-                  seed: int = BACKTEST_SEED) -> dict:
+                  seed: int = BACKTEST_SEED, station_code: str = "KPD",
+                  provenance: str = "REPLAY") -> dict:
     """Reliability of replay P(miss) on the later half of days.
 
     Time-ordered split: first half is the untouched past, metrics run
@@ -285,7 +329,9 @@ def reliability(days: list[HistoryDay], *, buffer_minutes: float = 30.0,
     probs, labels = [], []
     for day in held:
         feared = evaluate_day(day, buffer_minutes=buffer_minutes,
-                              transfer_minutes=transfer_minutes, seed=seed)
+                              transfer_minutes=transfer_minutes, seed=seed,
+                              station_code=station_code,
+                              provenance=provenance)
         if not feared["usable"] or feared["p_miss"] is None:
             continue
         probs.append(feared["p_miss"])
@@ -345,22 +391,42 @@ def markdown_table(result: dict) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI entry: replay the corridor history across buffers."""
+    """CLI entry: replay one pair's history across buffers."""
     import argparse
+    from crossover.config import get_pair
     parser = argparse.ArgumentParser(
         description="Alert-level replay backtest (REPLAY-COUNTERFACTUAL).")
-    parser.add_argument("--csv", required=True)
+    parser.add_argument("--pair", default="real")
+    parser.add_argument("--csv", default=None)
     parser.add_argument("--out-dir", required=True)
-    parser.add_argument("--transfer-minutes", type=float, default=20.0)
-    parser.add_argument("--cutoff-seconds", type=int, default=180)
+    parser.add_argument("--transfer-minutes", type=float, default=None)
+    parser.add_argument("--cutoff-seconds", type=int, default=None)
     args = parser.parse_args(argv)
     try:
-        days = load_days(args.csv)
-    except BacktestDataError as exc:
+        pair = get_pair(args.pair)
+    except ValueError as exc:
+        print(f"unknown pair: {exc}")
+        return 2
+    transfer = (args.transfer_minutes
+                if args.transfer_minutes is not None
+                else pair["transfer_minutes"])
+    cutoff = (args.cutoff_seconds if args.cutoff_seconds is not None
+              else pair["cutoff_seconds"])
+    try:
+        if args.pair == "sim":
+            days = load_sim_days(pair["sim_root"], pair=pair)
+        else:
+            days = load_days(args.csv or pair["history_csv"],
+                             train1=pair["train1_number"],
+                             train2=pair["train2_number"],
+                             station=pair["transfer_station_code"])
+    except (BacktestDataError, FileNotFoundError, ValueError) as exc:
         print(f"dataset not found: {exc}")
         return 2
-    result = sweep(days, transfer_minutes=args.transfer_minutes,
-                   cutoff_seconds=args.cutoff_seconds)
+    result = sweep(days, buffers=BUFFERS_MINUTES,
+                   transfer_minutes=transfer, cutoff_seconds=cutoff,
+                   station_code=pair["transfer_station_code"],
+                   provenance=pair["provenance"], pair=args.pair)
     os.makedirs(args.out_dir, exist_ok=True)
     with open(os.path.join(args.out_dir, "alert-backtest.json"),
               "w", encoding="utf-8") as handle:
@@ -368,13 +434,15 @@ def main(argv: list[str] | None = None) -> int:
     with open(os.path.join(args.out_dir, "alert-backtest.md"),
               "w", encoding="utf-8") as handle:
         handle.write(
-            "# Alert backtest (REPLAY-COUNTERFACTUAL)\n\n"
+            f"# Alert backtest {args.pair} (REPLAY-COUNTERFACTUAL)\n\n"
             "Fixed assumed transfer "
-            f"{args.transfer_minutes:g} min, cutoff "
-            f"{args.cutoff_seconds} s. Not passenger calibration.\n\n"
+            f"{transfer:g} min, cutoff "
+            f"{cutoff} s. Not passenger calibration.\n\n"
             + markdown_table(result))
-    rel = reliability(days, transfer_minutes=args.transfer_minutes,
-                      cutoff_seconds=args.cutoff_seconds)
+    rel = reliability(days, transfer_minutes=transfer,
+                      cutoff_seconds=cutoff,
+                      station_code=pair["transfer_station_code"],
+                      provenance=pair["provenance"])
     with open(os.path.join(args.out_dir, "reliability.md"),
               "w", encoding="utf-8") as handle:
         handle.write(
