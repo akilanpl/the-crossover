@@ -21,6 +21,7 @@ instant; larger = earlier), never means, unless a row says otherwise.
 | Real pair, counterfactual buffers 35/40/52: misses | 0 | same as above |
 | Real second half, buffer 30: L1/L2 recall | 0.000 (never reach 0.30) | `docs/backtest/real-pair-counterfactual.md` |
 | Real second half, buffer 30: naive recall / precision | 1.000 / 0.074 | same as above |
+| Why zero recall: labels assume 20 min + 180 s (23 min); engine transfer median 5.0 min (q10 2.3, q90 10.9); miss-day p 0.095–0.261 | assumption gap, not a threshold defect | same as above |
 | Sim train-split same-date delay association | r = 0.38 (n = 419) | `data/simulated/corridor_sim_v1/manifest.json` (`t1_t2_hub_delay_correlation_all` 0.379) |
 | Sim T2 departure spread fitted on train split | 7.16 min | computed from `journey_labels.csv` (`docs/sensitivity-sim.md`) |
 | Hard-fact replay rows (13 sim runs): tier / group | ACT_NOW + group, 13/13 | `docs/backtest/sim_alert_scoreboard.json` (`hard_fact_runs`) |

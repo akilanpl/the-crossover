@@ -45,7 +45,11 @@ Reading: the profile-based methods are conservative on real data — they
 never reach the 0.30 Watch threshold even on the 4 counterfactual-miss days
 (recall 0, zero false alarms). The naive rule catches every miss (recall 1)
 at the cost of 25–29 false alarms per 30 journeys. No threshold was tuned;
-no calibration is claimed.
+no calibration is claimed. The zero recall is explained by the assumption
+gap: labels demand a fixed 20 min transfer + 180 s cutoff (23 min), while
+the engine's LogNormal transfer distribution has median 5.0 min (q10 2.3,
+q90 10.9) — engine p on the miss days is 0.095–0.261, below 0.30, and would
+need a gap of 11.4/16.4 min at buffers 25/30.
 
 Reproduce: `load_days` + `sweep` in `crossover/alert_backtest.py` with the
 `real` pair entry from `crossover/config.py` (sweep uses buffered labels;
