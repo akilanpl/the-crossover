@@ -1,0 +1,251 @@
+{
+  "dataset_id": "corridor_sim_v1",
+  "provenance": "SIMULATED",
+  "seed": 20261220,
+  "generator": "make_synthetic_corridor.py",
+  "date_range": [
+    "2024-06-01",
+    "2026-02-28"
+  ],
+  "split_rule": {
+    "train": "<= 2025-07-31",
+    "val": "2025-07-31 < d <= 2025-10-31",
+    "test": "> 2025-10-31",
+    "note": "time-ordered; test deliberately covers a winter (fog-heavy) season"
+  },
+  "trains": {
+    "T1": "SIM-T1",
+    "T2": "SIM-T2",
+    "hub": "HUB",
+    "t1_stops": 12,
+    "t2_stops": 5,
+    "scheduled_buffer_min": 30
+  },
+  "label_parameters": {
+    "assumed_transfer_min": 8,
+    "cutoff_min": 2,
+    "rule": "miss if T1 hub arrival delay - T2 hub departure delay > buffer - transfer - cutoff"
+  },
+  "sweep_buffers": [
+    15,
+    20,
+    25,
+    30,
+    40,
+    50,
+    60
+  ],
+  "content_sha256": "327fd97956fe197e422bd6b7c2dcd469a2ac98a6f103bab1563c43a37b30048b",
+  "generator_sanity": {
+    "runs_per_split": {
+      "train": 426,
+      "test": 120,
+      "val": 92
+    },
+    "hard_fact_runs_per_split": {
+      "test": 9,
+      "train": 12,
+      "val": 4
+    },
+    "t1_hub_arr_delay_quantiles": {
+      "test": {
+        "q10": -3.0,
+        "q50": 8.0,
+        "q90": 40.5,
+        "max": 85.0
+      },
+      "train": {
+        "q10": -2.0,
+        "q50": 4.0,
+        "q90": 23.0,
+        "max": 110.0
+      },
+      "val": {
+        "q10": -3.0,
+        "q50": 2.0,
+        "q90": 19.0,
+        "max": 31.0
+      }
+    },
+    "t2_hub_dep_delay_quantiles": {
+      "test": {
+        "q10": 0.0,
+        "q50": 3.0,
+        "q90": 16.0,
+        "max": 66.0
+      },
+      "train": {
+        "q10": 0.0,
+        "q50": 2.0,
+        "q90": 11.199999999999989,
+        "max": 41.0
+      },
+      "val": {
+        "q10": 0.0,
+        "q50": 2.0,
+        "q90": 10.0,
+        "max": 31.0
+      }
+    },
+    "t1_t2_hub_delay_correlation_all": 0.3790223936360135,
+    "t1_t2_hub_delay_spearman_all": 0.3028531781869901,
+    "counterfactual_buffer_sweep_misses": {
+      "15": {
+        "test": {
+          "n": 116,
+          "misses": 50,
+          "miss_rate": 0.431
+        },
+        "train": {
+          "n": 419,
+          "misses": 124,
+          "miss_rate": 0.2959
+        },
+        "val": {
+          "n": 91,
+          "misses": 22,
+          "miss_rate": 0.2418
+        }
+      },
+      "20": {
+        "test": {
+          "n": 116,
+          "misses": 37,
+          "miss_rate": 0.319
+        },
+        "train": {
+          "n": 419,
+          "misses": 72,
+          "miss_rate": 0.1718
+        },
+        "val": {
+          "n": 91,
+          "misses": 11,
+          "miss_rate": 0.1209
+        }
+      },
+      "25": {
+        "test": {
+          "n": 116,
+          "misses": 29,
+          "miss_rate": 0.25
+        },
+        "train": {
+          "n": 419,
+          "misses": 46,
+          "miss_rate": 0.1098
+        },
+        "val": {
+          "n": 91,
+          "misses": 10,
+          "miss_rate": 0.1099
+        }
+      },
+      "30": {
+        "test": {
+          "n": 116,
+          "misses": 17,
+          "miss_rate": 0.1466
+        },
+        "train": {
+          "n": 419,
+          "misses": 29,
+          "miss_rate": 0.0692
+        },
+        "val": {
+          "n": 91,
+          "misses": 3,
+          "miss_rate": 0.033
+        }
+      },
+      "40": {
+        "test": {
+          "n": 116,
+          "misses": 12,
+          "miss_rate": 0.1034
+        },
+        "train": {
+          "n": 419,
+          "misses": 16,
+          "miss_rate": 0.0382
+        },
+        "val": {
+          "n": 91,
+          "misses": 0,
+          "miss_rate": 0.0
+        }
+      },
+      "50": {
+        "test": {
+          "n": 116,
+          "misses": 7,
+          "miss_rate": 0.0603
+        },
+        "train": {
+          "n": 419,
+          "misses": 11,
+          "miss_rate": 0.0263
+        },
+        "val": {
+          "n": 91,
+          "misses": 0,
+          "miss_rate": 0.0
+        }
+      },
+      "60": {
+        "test": {
+          "n": 116,
+          "misses": 5,
+          "miss_rate": 0.0431
+        },
+        "train": {
+          "n": 419,
+          "misses": 9,
+          "miss_rate": 0.0215
+        },
+        "val": {
+          "n": 91,
+          "misses": 0,
+          "miss_rate": 0.0
+        }
+      }
+    },
+    "learnability_check_test_split_not_validation": {
+      "8": {
+        "n": 108,
+        "fixed_sigma_coverage": 0.731,
+        "fixed_sigma_width": 25.6,
+        "horizon_coverage": 0.676,
+        "horizon_width": 20.7
+      },
+      "5": {
+        "n": 101,
+        "fixed_sigma_coverage": 0.842,
+        "fixed_sigma_width": 25.6,
+        "horizon_coverage": 0.772,
+        "horizon_width": 17.0
+      },
+      "3": {
+        "n": 109,
+        "fixed_sigma_coverage": 0.908,
+        "fixed_sigma_width": 25.6,
+        "horizon_coverage": 0.752,
+        "horizon_width": 10.3
+      },
+      "1": {
+        "n": 103,
+        "fixed_sigma_coverage": 0.961,
+        "fixed_sigma_width": 25.6,
+        "horizon_coverage": 0.854,
+        "horizon_width": 5.0
+      }
+    },
+    "naive_rule_test_misses_at_30min_buffer": {
+      "n_misses": 17,
+      "never_fired_before_hub": 0,
+      "median_stops_remaining_at_first_fire": 6.0
+    }
+  },
+  "allowed_use": "pipeline testing, model-ladder mechanics, alert-backtest mechanics, demo replay (label SIMULATED)",
+  "forbidden_use": "real-world accuracy claims; calibration fitting or promotion; merging into real profiles"
+}
