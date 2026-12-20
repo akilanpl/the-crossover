@@ -34,3 +34,6 @@ docs/phase-1/*.lock
 # AWS SAM/Lambda packaging artifacts (regenerable; never commit)
 infra/aws/operational-ledger/build/
 .aws-sam/
+
+# local working notes (never committed)
+docs/internal/
