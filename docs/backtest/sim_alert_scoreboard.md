@@ -23,13 +23,13 @@ below comes from `crossover/sim_scoreboard.py` run against the git-ignored
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
 | 15 | L1 | 0.147 | 1.000 | 0.1791 | 439.1 | 352.5 |
 | 15 | L2 | 0.262 | 0.941 | 0.2076 | 299.6 | 352.5 |
-| 15 | L2b | — | 0.000 | 0.2471 | — | 352.5 |
+| 15 | L2b | 0.180 | 0.941 | 0.2428 | 401.0 | 352.5 |
 | 30 | L1 | — | 0.000 | 0.1298 | — | 303.0 |
 | 30 | L2 | 0.591 | 0.765 | 0.0635 | 245.4 | 303.0 |
-| 30 | L2b | — | 0.000 | 0.1483 | — | 303.0 |
+| 30 | L2b | 0.378 | 0.824 | 0.0747 | 320.4 | 303.0 |
 | 60 | L1 | — | 0.000 | 0.1466 | — | 280.0 |
 | 60 | L2 | 1.000 | 0.235 | 0.1078 | 228.5 | 280.0 |
-| 60 | L2b | — | 0.000 | 0.1485 | — | 280.0 |
+| 60 | L2b | 0.667 | 0.235 | 0.1115 | 289.0 | 280.0 |
 
 (Val split, 91 runs / 3 misses, shows the same pattern: L2 leads on
 precision/recall/Brier at buffers 15–40; L1 recalls everything at buffer 15
@@ -73,12 +73,15 @@ L2 first-stop alerts are structurally zero: confirmation needs two
 consecutive qualifying evaluations, impossible at the first stop. The naive
 rule's first-stop alerts (18 at buffer 20, falling to 2 at buffer 40) are
 prior-free single-threshold crossings on thin early evidence.
-- **L2b failed at alert level**: 0 recall in every buffer/split cell. Its
-  shrinking spread keeps p(miss) below 0.30 until the final stop, so the
-  frozen two-consecutive-evaluation rule never confirms. This does not
-  contradict the delay-error gate in `sim_model_ladder.md` (which L2b passed
-  on synthetic data); it means L2b's confidence does not convert into timely
-  alerts. L2b stays out of any alerting default.
+- **L2b was first scored at 0 recall everywhere because of a harness bug,
+  now fixed**: its estimates carried no per-stop observation id, so the
+  policy dedup replayed each run's first stop forever (flat p per run; the
+  L2b mathematics was never the problem). With per-stop lineage, test recall
+  is 0.94 / 0.88 / 0.82 at buffers 20 / 25 / 30. L2b fires earlier than L2
+  (320 vs 245 min at buffer 30) but with worse precision (0.38 vs 0.59) and
+  slightly worse Brier (0.075 vs 0.064) — a measurable contender, still not
+  an alerting default. At buffer 40 it matches L2 on recall (0.65 vs 0.41)
+  with equal precision (0.65 vs 0.64).
 - L1 at small buffers alerts on the prior alone (precision 0.15 at
   buffer 15/test) — expected, not a defect.
 - Brier scores are replay-counterfactual fit measures, not calibration.

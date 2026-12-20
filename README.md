@@ -53,13 +53,14 @@ thresholds as-is and a fixed assumed 8-minute transfer:
 | 15 | L2 | 0.26 | 0.94 | 300 | 353 |
 | 30 | L2 | 0.59 | 0.76 | 245 | 303 |
 | 60 | L2 | 1.00 | 0.24 | 229 | 280 |
-| any | L2b | — | 0.00 | — | — |
+| 30 | L2b | 0.38 | 0.82 | 320 | 303 |
 
 Caveat: every input is fabricated by a local generator, so this table measures
-only self-consistency under stress — it is not validation, and L2b's zero
-recall means it must stay out of any alerting default. Lead time is minutes
-from first alert to the latest boardable instant (larger = earlier); the naive
-rule fires earlier with more false alarms, L2 later with fewer. Full grid:
+only self-consistency under stress — it is not validation. L2b recalls well
+after a lineage fix but trails L2 on precision, so it stays out of any
+alerting default. Lead time is minutes from first alert to the latest boardable
+instant (larger = earlier); the naive rule fires earlier with more false
+alarms, L2 later with fewer. Full grid:
 [sim_alert_scoreboard.md](docs/backtest/sim_alert_scoreboard.md).
 
 ## Local setup

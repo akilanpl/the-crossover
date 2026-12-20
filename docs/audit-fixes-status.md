@@ -24,3 +24,7 @@ reliability; (5) config module + CI + LICENSE + README line.
 - item E: DONE (sim reliability via calibration.py measurement only, docs/backtest/sim_reliability.md; sim sensitivity with measured corr 0.382/7.16 spread, docs/sensitivity-sim.md; refusal to fit/promote intact)
 - item F: DONE (export_replay_day: earliest test miss SIM-2025-11-24 by rule, blank stays blank, docs/backtest/replay_day_2025-11-24.json)
 - final: 557/557 green
+- 20-min audit pass (no threshold/default changes):
+- task 1: DONE (lead-time direction corrected: naive fires earlier, L2 later with fewer false alarms; medians + naive P/R/FA + first-stop counts in sim_alert_scoreboard.md; README caveat fixed)
+- task 2: DONE (L2b zero recall was a harness lineage bug — empty observation_id froze policy dedup; harness-only per-stop stamp, L2b math untouched; test recall 0.94/0.88/0.82 at buffers 20/25/30; full grid refreshed)
+- task 3: DONE (real-pair counterfactual 15/20/25/30/40/52: 0 misses everywhere by construction of actual-based labels; docs/backtest/real-pair-counterfactual.md)

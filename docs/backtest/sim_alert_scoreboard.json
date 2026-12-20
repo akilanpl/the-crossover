@@ -40,18 +40,18 @@
      "tp": 16
     },
     "15/L2b": {
-     "alerts": 0,
-     "brier": 0.24713595258620674,
-     "fa_per_journey": 0.0,
-     "fn": 17,
-     "fp": 0,
-     "mean_lead_model": null,
+     "alerts": 89,
+     "brier": 0.24284610129310363,
+     "fa_per_journey": 0.6293103448275862,
+     "fn": 1,
+     "fp": 73,
+     "mean_lead_model": 400.9887640449438,
      "mean_lead_naive": 352.52702702702703,
      "misses": 17,
      "n": 116,
-     "precision": null,
-     "recall": 0.0,
-     "tp": 0
+     "precision": 0.1797752808988764,
+     "recall": 0.9411764705882353,
+     "tp": 16
     },
     "20/L1": {
      "alerts": 0,
@@ -82,18 +82,18 @@
      "tp": 16
     },
     "20/L2b": {
-     "alerts": 0,
-     "brier": 0.19154456249999988,
-     "fa_per_journey": 0.0,
-     "fn": 17,
-     "fp": 0,
-     "mean_lead_model": null,
+     "alerts": 56,
+     "brier": 0.16130363577586204,
+     "fa_per_journey": 0.3448275862068966,
+     "fn": 1,
+     "fp": 40,
+     "mean_lead_model": 322.55357142857144,
      "mean_lead_naive": 336.37704918032784,
      "misses": 17,
      "n": 116,
-     "precision": null,
-     "recall": 0.0,
-     "tp": 0
+     "precision": 0.2857142857142857,
+     "recall": 0.9411764705882353,
+     "tp": 16
     },
     "25/L1": {
      "alerts": 0,
@@ -124,18 +124,18 @@
      "tp": 14
     },
     "25/L2b": {
-     "alerts": 0,
-     "brier": 0.16059402801724137,
-     "fa_per_journey": 0.0,
-     "fn": 17,
-     "fp": 0,
-     "mean_lead_model": null,
+     "alerts": 48,
+     "brier": 0.10303812715517245,
+     "fa_per_journey": 0.28448275862068967,
+     "fn": 2,
+     "fp": 33,
+     "mean_lead_model": 304.5625,
      "mean_lead_naive": 326.2708333333333,
      "misses": 17,
      "n": 116,
-     "precision": null,
-     "recall": 0.0,
-     "tp": 0
+     "precision": 0.3125,
+     "recall": 0.8823529411764706,
+     "tp": 15
     },
     "30/L1": {
      "alerts": 0,
@@ -166,18 +166,18 @@
      "tp": 13
     },
     "30/L2b": {
-     "alerts": 0,
-     "brier": 0.14825179525862064,
-     "fa_per_journey": 0.0,
-     "fn": 17,
-     "fp": 0,
-     "mean_lead_model": null,
+     "alerts": 37,
+     "brier": 0.07465303663793105,
+     "fa_per_journey": 0.19827586206896552,
+     "fn": 3,
+     "fp": 23,
+     "mean_lead_model": 320.3783783783784,
      "mean_lead_naive": 303.0,
      "misses": 17,
      "n": 116,
-     "precision": null,
-     "recall": 0.0,
-     "tp": 0
+     "precision": 0.3783783783783784,
+     "recall": 0.8235294117647058,
+     "tp": 14
     },
     "40/L1": {
      "alerts": 0,
@@ -208,18 +208,18 @@
      "tp": 7
     },
     "40/L2b": {
-     "alerts": 0,
-     "brier": 0.1461234288793103,
-     "fa_per_journey": 0.0,
-     "fn": 17,
-     "fp": 0,
-     "mean_lead_model": null,
+     "alerts": 17,
+     "brier": 0.08261247844827584,
+     "fa_per_journey": 0.05172413793103448,
+     "fn": 6,
+     "fp": 6,
+     "mean_lead_model": 243.1764705882353,
      "mean_lead_naive": 249.8421052631579,
      "misses": 17,
      "n": 116,
-     "precision": null,
-     "recall": 0.0,
-     "tp": 0
+     "precision": 0.6470588235294118,
+     "recall": 0.6470588235294118,
+     "tp": 11
     },
     "50/L1": {
      "alerts": 0,
@@ -250,18 +250,18 @@
      "tp": 6
     },
     "50/L2b": {
-     "alerts": 0,
-     "brier": 0.1483571874999998,
-     "fa_per_journey": 0.0,
-     "fn": 17,
-     "fp": 0,
-     "mean_lead_model": null,
+     "alerts": 9,
+     "brier": 0.09550044396551721,
+     "fa_per_journey": 0.02586206896551724,
+     "fn": 11,
+     "fp": 3,
+     "mean_lead_model": 274.1111111111111,
      "mean_lead_naive": 258.0,
      "misses": 17,
      "n": 116,
-     "precision": null,
-     "recall": 0.0,
-     "tp": 0
+     "precision": 0.6666666666666666,
+     "recall": 0.35294117647058826,
+     "tp": 6
     },
     "60/L1": {
      "alerts": 0,
@@ -292,18 +292,18 @@
      "tp": 4
     },
     "60/L2b": {
-     "alerts": 0,
-     "brier": 0.1485002456896552,
-     "fa_per_journey": 0.0,
-     "fn": 17,
-     "fp": 0,
-     "mean_lead_model": null,
+     "alerts": 6,
+     "brier": 0.11152325215517243,
+     "fa_per_journey": 0.017241379310344827,
+     "fn": 13,
+     "fp": 2,
+     "mean_lead_model": 289.0,
      "mean_lead_naive": 280.0,
      "misses": 17,
      "n": 116,
-     "precision": null,
-     "recall": 0.0,
-     "tp": 0
+     "precision": 0.6666666666666666,
+     "recall": 0.23529411764705882,
+     "tp": 4
     }
    },
    "hard_fact_runs": [
@@ -412,18 +412,18 @@
      "tp": 3
     },
     "15/L2b": {
-     "alerts": 0,
-     "brier": 0.1440521923076923,
-     "fa_per_journey": 0.0,
-     "fn": 3,
-     "fp": 0,
-     "mean_lead_model": null,
+     "alerts": 46,
+     "brier": 0.12992255219780216,
+     "fa_per_journey": 0.4725274725274725,
+     "fn": 0,
+     "fp": 43,
+     "mean_lead_model": 354.4130434782609,
      "mean_lead_naive": 310.42105263157896,
      "misses": 3,
      "n": 91,
-     "precision": null,
-     "recall": 0.0,
-     "tp": 0
+     "precision": 0.06521739130434782,
+     "recall": 1.0,
+     "tp": 3
     },
     "20/L1": {
      "alerts": 0,
@@ -454,18 +454,18 @@
      "tp": 3
     },
     "20/L2b": {
-     "alerts": 0,
-     "brier": 0.07500684890109882,
-     "fa_per_journey": 0.0,
-     "fn": 3,
-     "fp": 0,
-     "mean_lead_model": null,
+     "alerts": 24,
+     "brier": 0.07161543406593406,
+     "fa_per_journey": 0.23076923076923078,
+     "fn": 0,
+     "fp": 21,
+     "mean_lead_model": 315.75,
      "mean_lead_naive": 336.1304347826087,
      "misses": 3,
      "n": 91,
-     "precision": null,
-     "recall": 0.0,
-     "tp": 0
+     "precision": 0.125,
+     "recall": 1.0,
+     "tp": 3
     },
     "25/L1": {
      "alerts": 0,
@@ -496,18 +496,18 @@
      "tp": 3
     },
     "25/L2b": {
-     "alerts": 0,
-     "brier": 0.04108363186813185,
-     "fa_per_journey": 0.0,
-     "fn": 3,
-     "fp": 0,
-     "mean_lead_model": null,
+     "alerts": 12,
+     "brier": 0.03958295329670331,
+     "fa_per_journey": 0.0989010989010989,
+     "fn": 0,
+     "fp": 9,
+     "mean_lead_model": 333.5,
      "mean_lead_naive": 348.0769230769231,
      "misses": 3,
      "n": 91,
-     "precision": null,
-     "recall": 0.0,
-     "tp": 0
+     "precision": 0.25,
+     "recall": 1.0,
+     "tp": 3
     },
     "30/L1": {
      "alerts": 0,
@@ -538,18 +538,18 @@
      "tp": 3
     },
     "30/L2b": {
-     "alerts": 0,
-     "brier": 0.02392989835164835,
-     "fa_per_journey": 0.0,
-     "fn": 3,
-     "fp": 0,
-     "mean_lead_model": null,
+     "alerts": 8,
+     "brier": 0.021985920329670332,
+     "fa_per_journey": 0.054945054945054944,
+     "fn": 0,
+     "fp": 5,
+     "mean_lead_model": 309.375,
      "mean_lead_naive": 324.5,
      "misses": 3,
      "n": 91,
-     "precision": null,
-     "recall": 0.0,
-     "tp": 0
+     "precision": 0.375,
+     "recall": 1.0,
+     "tp": 3
     },
     "40/L1": {
      "alerts": 0,
@@ -580,18 +580,18 @@
      "tp": 1
     },
     "40/L2b": {
-     "alerts": 0,
-     "brier": 0.015260923076923068,
-     "fa_per_journey": 0.0,
-     "fn": 3,
-     "fp": 0,
-     "mean_lead_model": null,
+     "alerts": 4,
+     "brier": 0.02657940659340659,
+     "fa_per_journey": 0.01098901098901099,
+     "fn": 0,
+     "fp": 1,
+     "mean_lead_model": 354.0,
      "mean_lead_naive": 335.4,
      "misses": 3,
      "n": 91,
-     "precision": null,
-     "recall": 0.0,
-     "tp": 0
+     "precision": 0.75,
+     "recall": 1.0,
+     "tp": 3
     },
     "50/L1": {
      "alerts": 0,
@@ -622,18 +622,18 @@
      "tp": 0
     },
     "50/L2b": {
-     "alerts": 0,
-     "brier": 0.016633692307692318,
+     "alerts": 1,
+     "brier": 0.03232732967032967,
      "fa_per_journey": 0.0,
-     "fn": 3,
+     "fn": 2,
      "fp": 0,
-     "mean_lead_model": null,
+     "mean_lead_model": 448.0,
      "mean_lead_naive": 465.0,
      "misses": 3,
      "n": 91,
-     "precision": null,
-     "recall": 0.0,
-     "tp": 0
+     "precision": 1.0,
+     "recall": 0.3333333333333333,
+     "tp": 1
     },
     "60/L1": {
      "alerts": 0,
@@ -664,18 +664,18 @@
      "tp": 0
     },
     "60/L2b": {
-     "alerts": 0,
-     "brier": 0.023059414835164837,
+     "alerts": 1,
+     "brier": 0.032912159340659344,
      "fa_per_journey": 0.0,
-     "fn": 3,
+     "fn": 2,
      "fp": 0,
-     "mean_lead_model": null,
+     "mean_lead_model": 448.0,
      "mean_lead_naive": null,
      "misses": 3,
      "n": 91,
-     "precision": null,
-     "recall": 0.0,
-     "tp": 0
+     "precision": 1.0,
+     "recall": 0.3333333333333333,
+     "tp": 1
     }
    },
    "hard_fact_runs": [
@@ -715,7 +715,7 @@
   }
  },
  "cutoff_seconds": 120,
- "generator_note": "run_scoreboard full grid; min_valid_samples key added post-run to record the constant the run used (1600).",
+ "generator_note": "full-grid refresh after L2b per-stop lineage fix (harness-only; L2b math unchanged).",
  "mc_samples": 2000,
  "methods": [
   "L1",
