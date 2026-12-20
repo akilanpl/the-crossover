@@ -223,6 +223,39 @@ class SimDependenceTest(unittest.TestCase):
         self.assertNotEqual(first.p_miss, solo.p_miss)
 
 
+class ReplayDayExportTest(unittest.TestCase):
+    def test_earliest_miss_day_selected(self):
+        doc = board.export_replay_day(SIM_ROOT)
+        self.assertEqual(doc["run_id"], "SIM-2025-11-24")
+        self.assertEqual(doc["service_date"], "2025-11-24")
+        self.assertEqual(doc["buffer_minutes"], 30.0)
+        self.assertEqual(doc["method"], "L2")
+        self.assertIn("SIMULATED", doc["status"])
+
+    def test_missing_stays_blank(self):
+        doc = board.export_replay_day(SIM_ROOT)
+        blank = [s for s in doc["stops"]
+                 if s["t1_delay_observed"] is None]
+        self.assertTrue(blank)
+        for row in blank:
+            self.assertIsNone(row["p_miss"])
+            self.assertIsNone(row["tier"])
+            self.assertIsNone(row["naive_fired"])
+
+    def test_stop_rows_carry_range_tier_and_age(self):
+        doc = board.export_replay_day(SIM_ROOT)
+        evaluated = [s for s in doc["stops"]
+                     if s["t1_delay_observed"] is not None]
+        self.assertTrue(evaluated)
+        for row in evaluated:
+            for key in ("p_miss", "mc_standard_error", "tier",
+                        "age_minutes", "provenance", "naive_fired",
+                        "t2_delay_latest_observed"):
+                self.assertIn(key, row)
+            self.assertEqual(row["provenance"], "SIMULATED")
+            self.assertIsNotNone(row["tier"])
+
+
 class FactMapCoverageTest(unittest.TestCase):
     def test_every_manifest_fact_type_mapped(self):
         seen = set()

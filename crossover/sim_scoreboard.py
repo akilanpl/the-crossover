@@ -76,10 +76,27 @@ def score_run(run_id, t1_stops, label, *, buffer_minutes, method,
     first_naive = None
     last_p = None
     usable_evals = 0
+    stop_rows: list[dict] = []
     for obs in sorted(t1_stops, key=lambda o: o["sched_ts"]):
         current, age = obs["delay"], obs["age"]
+        row: dict = {
+            "stops_remaining": obs["remaining"],
+            "sched_ts": obs["sched_ts"].isoformat(),
+            "report_ts": obs["report_ts"].isoformat(),
+            "t1_delay_observed": current,
+            "age_minutes": age,
+            "provenance": "SIMULATED",
+            "p_miss": None, "mc_standard_error": None,
+            "mc_upper_bound_95": None, "tier": None,
+            "usable": False, "naive_fired": None,
+        }
+        if current is None:
+            # Missing stays missing: recorded, never evaluated as zero.
+            stop_rows.append(row)
+            continue
         naive_here = current > (buffer_minutes - transfer_minutes
                                 - cutoff_seconds / 60.0)
+        row["naive_fired"] = bool(naive_here)
         if first_naive is None and naive_here:
             first_naive = {"stops_remaining": obs["remaining"],
                            "report_ts": obs["report_ts"].isoformat()}
@@ -127,16 +144,115 @@ def score_run(run_id, t1_stops, label, *, buffer_minutes, method,
             print(f"evaluation failed at stop rem={obs['remaining']}: {exc}")
             continue
         journey = result.journey
+        row["tier"] = result.journey.risk_tier.value
+        row["p_miss"] = result.decision.p_miss_used
+        row["mc_standard_error"] = risk.mc_standard_error
+        row["mc_upper_bound_95"] = risk.mc_upper_bound_95
         if result.decision.usable:
             usable_evals += 1
             last_p = result.decision.p_miss_used
+            row["usable"] = True
         if first_alert is None and result.journey.risk_tier.value in (
                 "WATCH", "ACT_NOW"):
             first_alert = {"stops_remaining": obs["remaining"],
                            "report_ts": src.isoformat(),
                            "tier": result.journey.risk_tier}
+        stop_rows.append(row)
     return {"first_alert": first_alert, "first_naive": first_naive,
-            "last_p": last_p, "usable_evals": usable_evals}
+            "last_p": last_p, "usable_evals": usable_evals,
+            "stops": stop_rows}
+
+
+def export_replay_day(sim_root: str, *, buffer_minutes: float = 30.0,
+                      method: str = "L2", transfer_minutes: float = 8.0,
+                      cutoff_seconds: int = 120,
+                      seed: int = SEED) -> dict:
+    """Export one test miss day stop-by-stop (SIMULATED REPLAY).
+
+    Selection rule (no model input): the earliest test-split service date
+    with a delay-based miss label at the manifest buffer. T2 delays are
+    latest-observed at/past each T1 report (replay join, never future).
+    """
+    from crossover import sim_ladder, sim_loader
+    corridor = sim_loader.load_sim_corridor(sim_root)
+    labels = {label.run_id: label for label in corridor.labels}
+    candidates = sorted(
+        run_id for run_id, label in labels.items()
+        if label.split == "test" and label.miss_delay_based == 1)
+    if not candidates:
+        raise ValueError("no test miss day to export")
+    run_id = min(candidates,
+                 key=lambda r: labels[r].service_date.isoformat())
+    label = labels[run_id]
+    t1_stops, t2_seen = [], []
+    hub_sched = None
+    for obs in corridor.observations:
+        if obs.run_id != run_id:
+            continue
+        if obs.stop_code == "HUB":
+            if obs.role == "T1" and obs.event == "ARR":
+                hub_sched = obs.sched_ts
+            continue
+        if obs.role == "T1":
+            report = obs.sched_ts + dt.timedelta(
+                minutes=obs.report_lag_min or 0.0)
+            t1_stops.append({
+                "delay": obs.delay_min, "remaining": obs.stops_remaining,
+                "sched_ts": obs.sched_ts, "report_ts": report,
+                "age": obs.report_lag_min or 0.0})
+        elif (obs.role == "T2" and obs.observed
+                and obs.delay_min is not None):
+            t2_seen.append((
+                obs.sched_ts + dt.timedelta(
+                    minutes=obs.report_lag_min or 0.0), obs.delay_min))
+    if hub_sched is None:
+        raise ValueError(f"no hub schedule for {run_id}")
+    t2_seen.sort()
+    scored = score_run(
+        run_id, t1_stops, {"hub_sched_arrival": hub_sched},
+        buffer_minutes=buffer_minutes, method=method,
+        transfer_minutes=transfer_minutes, cutoff_seconds=cutoff_seconds,
+        t1_stats=_train_quantiles([
+            lab.t1_hub_arr_delay_min for lab in labels.values()
+            if lab.split == "train"
+            and lab.t1_hub_arr_delay_min is not None]),
+        t2_stats=_train_quantiles([
+            lab.t2_hub_dep_delay_min for lab in labels.values()
+            if lab.split == "train"
+            and lab.t2_hub_dep_delay_min is not None]),
+        buckets=None,
+        prior=sim_ladder._sim_prior([
+            lab.t1_hub_arr_delay_min for lab in labels.values()
+            if lab.split == "train"
+            and lab.t1_hub_arr_delay_min is not None]),
+        seed=seed)
+    stops = []
+    for row in scored["stops"]:
+        latest_t2 = None
+        for seen_ts, seen_delay in t2_seen:
+            if seen_ts <= dt.datetime.fromisoformat(row["report_ts"]):
+                latest_t2 = seen_delay
+            else:
+                break
+        stops.append({**row, "t2_delay_latest_observed": latest_t2})
+    first_watch = next(
+        (s for s in stops if s["tier"] == "WATCH"), None)
+    first_act = next(
+        (s for s in stops if s["tier"] == "ACT_NOW"), None)
+    return {
+        "status": "SIMULATED REPLAY for UI scrubber; not validation",
+        "run_id": run_id, "service_date": label.service_date.isoformat(),
+        "buffer_minutes": buffer_minutes, "method": method, "seed": seed,
+        "transfer_minutes": transfer_minutes,
+        "cutoff_seconds": cutoff_seconds,
+        "t2_hub_dep_delay_observed": label.t2_hub_dep_delay_min,
+        "first_watch_stop_remaining": (
+            first_watch["stops_remaining"] if first_watch else None),
+        "first_act_stop_remaining": (
+            first_act["stops_remaining"] if first_act else None),
+        "first_naive": scored["first_naive"],
+        "stops": stops,
+    }
 
 
 def summarize_cell(rows: list[dict]) -> dict:
