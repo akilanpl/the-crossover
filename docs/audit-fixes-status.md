@@ -12,4 +12,5 @@ reliability; (5) config module + CI + LICENSE + README line.
 - item 8: DONE (TRAIN2 spread 8.26 fitted from 69 runs, CORRIDOR_RISK_CONFIG_V2 paired default, sensitivity report from run code)
 - item 7: DONE (hard-fact/correction routes + admin gate, live departure detection, pending-fact flow through evaluator)
 - item 6: DONE (sweep reliability table via calibration.py measurement only, docs/backtest/reliability.md)
-- item 12: pending
+- item 12: DONE (crossover/config.py + defaults-pinned test, CI workflow, MIT LICENSE, README one-screen summary)
+- final: 535/535 green, pushed to origin/main at a5c6ef9
