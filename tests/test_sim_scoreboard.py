@@ -157,6 +157,72 @@ class ScoreboardCliTest(unittest.TestCase):
         mocked.assert_called_once()
 
 
+class SimDependenceTest(unittest.TestCase):
+    def test_sim_pairs_match_manifest_correlation(self):
+        import statistics as st
+        pairs = []
+        with open(f"{SIM_ROOT}/journey_labels.csv", newline="") as handle:
+            for row in csv.DictReader(handle):
+                if (row["split"] == "train"
+                        and row["t1_hub_arr_delay_min"] not in ("", None)
+                        and row["t2_hub_dep_delay_min"] not in ("", None)):
+                    pairs.append((float(row["t1_hub_arr_delay_min"]),
+                                  float(row["t2_hub_dep_delay_min"])))
+        n = len(pairs)
+        self.assertGreater(n, 100)
+        mx = sum(p[0] for p in pairs) / n
+        my = sum(p[1] for p in pairs) / n
+        cov = sum((p[0] - mx) * (p[1] - my) for p in pairs) / n
+        corr = cov / (st.pstdev([p[0] for p in pairs])
+                      * st.pstdev([p[1] for p in pairs]))
+        # Manifest records 0.3790 across all splits; the train split
+        # used for fitting must agree within tolerance.
+        self.assertAlmostEqual(corr, 0.3790, delta=0.02)
+
+    def test_sim_modes_differ_and_paired_deterministic(self):
+        import datetime as dt
+        from crossover import risk as risk_mod
+        from crossover import transfer as transfer_mod
+        from crossover.enums import DataConfidence, Provenance
+        from crossover.forecast import DelayEstimate
+
+        def est(role, event, mean, sigma, oid):
+            return DelayEstimate(
+                train_role=role, event=event, usable=True,
+                mean_minutes=mean, sigma_minutes=sigma,
+                mean_provenance=Provenance.SIMULATED,
+                confidence=DataConfidence.DEGRADED, observation_id=oid)
+
+        pairs = tuple([(10.0, 0.0)] * 25 + [(50.0, 30.0)] * 24)
+        paired = risk_mod.PairedDelaySamples(
+            train1_number="SIM-T1", train2_number="SIM-T2",
+            station_code="HUB", date_from=dt.date(2025, 8, 1),
+            date_to=dt.date(2025, 9, 30), pairs=pairs,
+            provenance="SIMULATED",
+            source_description="test-only synthetic pairs")
+        dist = transfer_mod.build_transfer_distribution(
+            transfer_mod.TransferInputs(
+                station_code="HUB", familiarity="REGULAR",
+                extra_time_required=False))
+        hub = dt.datetime(2025, 9, 1, 13, 35, tzinfo=dt.timezone.utc)
+        dep = hub + dt.timedelta(minutes=30)
+        kwargs = dict(train1=est("TRAIN1", "ARRIVAL", 8.8, 13.7, "s1"),
+                      train2=est("TRAIN2", "DEPARTURE", 4.8, 7.2, "s2"),
+                      transfer=dist, scheduled_arrival_1_utc=hub,
+                      scheduled_departure_2_utc=dep, seed=20261217)
+        first = risk_mod.evaluate_connection(
+            risk_mod.RiskInputs(**kwargs, dependence="PAIRED_EMPIRICAL",
+                                paired=paired))
+        repeat = risk_mod.evaluate_connection(
+            risk_mod.RiskInputs(**kwargs, dependence="PAIRED_EMPIRICAL",
+                                paired=paired))
+        solo = risk_mod.evaluate_connection(
+            risk_mod.RiskInputs(**kwargs))
+        self.assertTrue(first.usable and solo.usable)
+        self.assertEqual(first.p_miss, repeat.p_miss)
+        self.assertNotEqual(first.p_miss, solo.p_miss)
+
+
 class FactMapCoverageTest(unittest.TestCase):
     def test_every_manifest_fact_type_mapped(self):
         seen = set()
