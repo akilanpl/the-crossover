@@ -16,8 +16,10 @@ A cross-platform or cross-station interchange with a tight buffer
 fails silently today: the passenger learns the first train is late
 only when the second train is already gone. The CrossOver converts
 live train-delay estimates plus transfer-time reality into one
-calibrated-honest risk read, confirmed over two consecutive checks
-before it escalates, and explains itself.
+honest-about-calibration risk read, confirmed over two consecutive checks
+before it escalates, and explains itself. "Honest about calibration" means
+the read is always labelled NOT_CALIBRATED unless genuine outcome evidence
+says otherwise — it is not a calibrated probability.
 
 ## Target user and primary goal
 

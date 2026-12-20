@@ -1,0 +1,92 @@
+{
+ "by_buffer": {
+  "20": {
+   "L2": {
+    "alerts": 48,
+    "fa_per_journey": 0.276,
+    "lead_mean": 276.4,
+    "lead_median": 292.5,
+    "n_leads": 48,
+    "precision": 0.333,
+    "recall": 0.941
+   },
+   "NAIVE": {
+    "alerts": 61,
+    "fa_per_journey": 0.379,
+    "lead_mean": 336.4,
+    "lead_median": 364.0,
+    "n_leads": 61,
+    "precision": 0.279,
+    "recall": 1.0
+   },
+   "misses": 17
+  },
+  "25": {
+   "L2": {
+    "alerts": 32,
+    "fa_per_journey": 0.155,
+    "lead_mean": 269.0,
+    "lead_median": 290.0,
+    "n_leads": 32,
+    "precision": 0.438,
+    "recall": 0.824
+   },
+   "NAIVE": {
+    "alerts": 48,
+    "fa_per_journey": 0.267,
+    "lead_mean": 326.3,
+    "lead_median": 364.5,
+    "n_leads": 48,
+    "precision": 0.354,
+    "recall": 1.0
+   },
+   "misses": 17
+  },
+  "30": {
+   "L2": {
+    "alerts": 22,
+    "fa_per_journey": 0.078,
+    "lead_mean": 245.4,
+    "lead_median": 255.5,
+    "n_leads": 22,
+    "precision": 0.591,
+    "recall": 0.765
+   },
+   "NAIVE": {
+    "alerts": 38,
+    "fa_per_journey": 0.181,
+    "lead_mean": 303.0,
+    "lead_median": 313.0,
+    "n_leads": 38,
+    "precision": 0.447,
+    "recall": 1.0
+   },
+   "misses": 17
+  },
+  "40": {
+   "L2": {
+    "alerts": 11,
+    "fa_per_journey": 0.034,
+    "lead_mean": 212.8,
+    "lead_median": 184.0,
+    "n_leads": 11,
+    "precision": 0.636,
+    "recall": 0.412
+   },
+   "NAIVE": {
+    "alerts": 19,
+    "fa_per_journey": 0.06,
+    "lead_mean": 249.8,
+    "lead_median": 229.0,
+    "n_leads": 19,
+    "precision": 0.632,
+    "recall": 0.706
+   },
+   "misses": 17
+  }
+ },
+ "definition": "minutes from first alert report to latest boardable instant (T2 actual departure minus cutoff); larger = earlier",
+ "n": 116,
+ "split": "test",
+ "status": "SIMULATED synthetic stress test"
+}
