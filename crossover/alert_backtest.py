@@ -122,6 +122,31 @@ def label_miss(day: HistoryDay, *, transfer_minutes: float,
     return ready > latest
 
 
+def label_miss_at_buffer(day: HistoryDay, *, buffer_minutes: float,
+                         transfer_minutes: float,
+                         cutoff_seconds: int) -> bool:
+    """Counterfactual MISS at a swept buffer with the same real delays.
+
+    Train 2's scheduled departure is shifted to
+    ``d1_sched_arrival + buffer`` while its actual delay is preserved, i.e.
+    miss ⟺ (d1 delay − d2 delay) > buffer − transfer − cutoff/60.
+    Labels from the unshifted schedule (label_miss) are buffer-independent
+    and must not be used for counterfactual buffers.
+    """
+    hypo_departure = (
+        day.d1_sched_arrival + dt.timedelta(minutes=buffer_minutes)
+        + dt.timedelta(minutes=day.d2_delay_minutes))
+    ready = day.d1_actual_arrival + dt.timedelta(minutes=transfer_minutes)
+    latest = hypo_departure - dt.timedelta(seconds=cutoff_seconds)
+    return ready > latest
+
+
+def is_degenerate_buffer(buffer_minutes: float, transfer_minutes: float,
+                         cutoff_seconds: int) -> bool:
+    """A buffer below transfer + cutoff misses even for on-time trains."""
+    return buffer_minutes < transfer_minutes + cutoff_seconds / 60.0
+
+
 def load_sim_days(sim_root: str, *, pair: dict) -> list[HistoryDay]:
     """Build HistoryDays from the SIMULATED corridor (stress test)."""
     from crossover import sim_loader
@@ -161,12 +186,16 @@ def load_sim_days(sim_root: str, *, pair: dict) -> list[HistoryDay]:
 def evaluate_day(day: HistoryDay, *, buffer_minutes: float,
                  transfer_minutes: float, seed: int = BACKTEST_SEED,
                  station_code: str = "KPD",
-                 provenance: str = "REPLAY") -> dict:
+                 provenance: str = "REPLAY",
+                 estimates: tuple | None = None) -> dict:
     """Two confirming evaluations for one day at one buffer.
 
     A fresh policy state per day keeps streaks within the day: alert
     requires both same-evidence evaluations to confirm, mirroring the
-    two-consecutive rule without leaking streaks across days.
+    two-consecutive rule without leaking streaks across days. `estimates`
+    optionally supplies a (train1, train2) DelayEstimate pair (e.g. L1
+    historical profiles or an L2 blend) instead of the default Gaussian
+    carry-forward built from the day's own delays.
     """
     from crossover import notify as notify_mod
     from crossover import policy as policy_mod
@@ -193,18 +222,28 @@ def evaluate_day(day: HistoryDay, *, buffer_minutes: float,
     state = policy_mod.JourneyPolicyState(journey_id=journey.journey_id)
     final = None
     for tag in ("a", "b"):
-        est1 = DelayEstimate(
-            train_role="TRAIN1", event="ARRIVAL", usable=True,
-            mean_minutes=day.d1_delay_minutes, sigma_minutes=8.0,
-            mean_provenance=Provenance(provenance),
-            confidence=DataConfidence.DEGRADED,
-            observation_id=f"d1-{day.service_date.isoformat()}-{tag}")
-        est2 = DelayEstimate(
-            train_role="TRAIN2", event="DEPARTURE", usable=True,
-            mean_minutes=day.d2_delay_minutes, sigma_minutes=5.0,
-            mean_provenance=Provenance(provenance),
-            confidence=DataConfidence.DEGRADED,
-            observation_id=f"d2-{day.service_date.isoformat()}-{tag}")
+        if estimates is not None:
+            # Distinct lineage per confirming evaluation; the policy
+            # dedup would otherwise replay the first evaluation forever.
+            est1 = dataclasses.replace(
+                estimates[0],
+                observation_id=f"d1-{day.service_date.isoformat()}-{tag}")
+            est2 = dataclasses.replace(
+                estimates[1],
+                observation_id=f"d2-{day.service_date.isoformat()}-{tag}")
+        else:
+            est1 = DelayEstimate(
+                train_role="TRAIN1", event="ARRIVAL", usable=True,
+                mean_minutes=day.d1_delay_minutes, sigma_minutes=8.0,
+                mean_provenance=Provenance(provenance),
+                confidence=DataConfidence.DEGRADED,
+                observation_id=f"d1-{day.service_date.isoformat()}-{tag}")
+            est2 = DelayEstimate(
+                train_role="TRAIN2", event="DEPARTURE", usable=True,
+                mean_minutes=day.d2_delay_minutes, sigma_minutes=5.0,
+                mean_provenance=Provenance(provenance),
+                confidence=DataConfidence.DEGRADED,
+                observation_id=f"d2-{day.service_date.isoformat()}-{tag}")
         risk = risk_mod.evaluate_connection(risk_mod.RiskInputs(
             train1=est1, train2=est2, transfer=dist,
             scheduled_arrival_1_utc=day.d1_sched_arrival,
@@ -253,10 +292,14 @@ def sweep(days: list[HistoryDay], *, buffers=BUFFERS_MINUTES,
         splits = [(dates, dates)]
     by_buffer: dict = {}
     for buffer_minutes in buffers:
+        degenerate = is_degenerate_buffer(
+            buffer_minutes, transfer_minutes, cutoff_seconds)
         rows = []
         for day in days:
-            miss = label_miss(day, transfer_minutes=transfer_minutes,
-                              cutoff_seconds=cutoff_seconds)
+            miss = label_miss_at_buffer(
+                day, buffer_minutes=buffer_minutes,
+                transfer_minutes=transfer_minutes,
+                cutoff_seconds=cutoff_seconds)
             feared = evaluate_day(day, buffer_minutes=buffer_minutes,
                                   transfer_minutes=transfer_minutes,
                                   seed=seed, station_code=station_code,
@@ -285,10 +328,13 @@ def sweep(days: list[HistoryDay], *, buffers=BUFFERS_MINUTES,
         by_buffer[str(buffer_minutes)] = {
             "n_days": len(rows), "n_usable": len(usable),
             "n_miss": sum(1 for r in rows if r["miss"]),
+            "degenerate": degenerate,
             "alerts": tp + fp, "true_positives": tp,
             "false_positives": fp, "false_negatives": fn,
-            "precision": tp / (tp + fp) if tp + fp else None,
-            "recall": tp / (tp + fn) if tp + fn else None,
+            "precision": (tp / (tp + fp) if tp + fp else None)
+            if not degenerate else None,
+            "recall": (tp / (tp + fn) if tp + fn else None)
+            if not degenerate else None,
             "false_alarms_per_journey": fp / len(rows) if rows else None,
             "brier": brier,
             "naive": {"alerts": naive_tp + naive_fp,
@@ -335,8 +381,9 @@ def reliability(days: list[HistoryDay], *, buffer_minutes: float = 30.0,
         if not feared["usable"] or feared["p_miss"] is None:
             continue
         probs.append(feared["p_miss"])
-        labels.append(1 if label_miss(
-            day, transfer_minutes=transfer_minutes,
+        labels.append(1 if label_miss_at_buffer(
+            day, buffer_minutes=buffer_minutes,
+            transfer_minutes=transfer_minutes,
             cutoff_seconds=cutoff_seconds) else 0)
     if not probs:
         return {"status": STATUS_LABEL, "n": 0, "table": [],

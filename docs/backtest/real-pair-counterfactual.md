@@ -1,39 +1,52 @@
 # Real-pair counterfactual (REPLAY-COUNTERFACTUAL, not validation)
 
 Status: **REPLAY-COUNTERFACTUAL on real delays** under a fixed assumed
-20-minute transfer and 180 s cutoff. 59 corridor days (12243→12639 via KPD)
-from the audited local dataset. No model was trained or tuned here.
+20-minute transfer and 180 s cutoff. 59 audited corridor days
+(12243→12639 via KPD). Labels are counterfactual: Train 2's scheduled
+departure is shifted to `T1 sched arrival + buffer` with its real delay
+preserved, i.e. miss ⟺ (T1 delay − T2 delay) > buffer − 20 − 3. Buffers
+below transfer + cutoff (23 min) are DEGENERATE — even on-time trains miss —
+and are excluded from precision/recall tables.
 
-Method: `alert_backtest.sweep` with counterfactual buffers. Each day's Train 2
-scheduled departure is shifted to the stated buffer while real delays are
-kept; the "model" column is the sweep's built-in Gaussian carry-forward
-estimate (day-actual mean, fixed spread — neither L1 nor L2), confirmed
-through two same-evidence evaluations mirroring the two-update rule. Miss
-labels use actual instants only, so they are buffer-independent.
+## Full-sweep misses (59 days, swept labels)
 
-| Buffer | Misses | Model alerts (FP) | Model FA/journey | Naive alerts |
-|---|---:|---:|---:|---:|
-| 15 | 0 | 11 | 0.186 | 59 |
-| 20 | 0 | 4 | 0.068 | 59 |
-| 25 | 0 | 0 | 0.000 | 54 |
-| 30 | 0 | 0 | 0.000 | 45 |
-| 40 | 0 | 0 | 0.000 | 7 |
-| 52 | 0 | 0 | 0.000 | 1 |
+| Buffer | Misses | Degenerate |
+|---|---:|:---:|
+| 25 | 9 | no |
+| 30 | 4 | no |
+| 35 | 0 | no |
+| 40 | 0 | no |
+| 52 | 0 | no |
 
-Precision is 0.0 (no true positives possible) and recall is n/a wherever
-misses are zero; Brier falls from 0.0626 at buffer 15 to ~0 at buffer 52.
+Gap context: distribution over the 59 days (min −19.0, q10 −12.0,
+q50 −5.0, q90 5.2, max 10.0) against required gaps of 2 / 7 / 12 / 17 / 29
+min. Only buffers 25 and 30 admit counterfactual misses.
 
-## Why every buffer shows zero misses
+## Second-half scoring (30 days, 2026-11-12–2026-12-16; first half context)
 
-A miss needs (Train 1 delay − Train 2 delay) > buffer − 20 − 3 minutes. The
-largest observed gap in the 59 audited days is 10.0 min, while even the
-tightest counterfactual buffer needs more than that against these actuals —
-and at the real scheduled buffer of 52 min, 29 min of gap would be needed.
-The corridor's actuals never came close, so there is nothing for
-precision/recall to measure: this table bounds false-alarm behaviour only.
-L1/L2 per-stop replay is not run for the real pair (no per-stop real
-observation stream exists in this harness), and with zero misses it could
-not yield precision/recall either.
+L1 = audited corridor profiles (T1 arrival q10/q50/q90 6/14/22.6, n=59;
+T2 departure 9/18/27, n=69) with REPLAY provenance. L2 = freshness blend at
+the age-0 boundary (at-transfer observation, weight 1 on the live day-actual
+with σ=5.0), so it equals the live estimate by construction — a boundary
+reference, not a mid-journey forecast. Naive = single-threshold on the
+Train 1 delay (pre-existing definition, unchanged).
+
+| Buffer | Method | Misses | Alerts | Precision | Recall | FA/journey | Brier |
+|---|:---|---:|---:|:---:|:---:|:---:|:---:|
+| 25 | L1 | 4 | 0 | — | 0.000 | 0.000 | 0.1294 |
+| 25 | L2@age0 | 4 | 0 | — | 0.000 | 0.000 | 0.1278 |
+| 25 | naive | 4 | 29 | 0.138 | 1.000 | 0.833 | — |
+| 30 | L1 | 2 | 0 | — | 0.000 | 0.000 | 0.0661 |
+| 30 | L2@age0 | 2 | 0 | — | 0.000 | 0.000 | 0.0658 |
+| 30 | naive | 2 | 27 | 0.074 | 1.000 | 0.833 | — |
+| 35–52 | all | 0 | ≤17/5/1 (naive only) | — | — | — | ~0 |
+
+Reading: the profile-based methods are conservative on real data — they
+never reach the 0.30 Watch threshold even on the 4 counterfactual-miss days
+(recall 0, zero false alarms). The naive rule catches every miss (recall 1)
+at the cost of 25–29 false alarms per 30 journeys. No threshold was tuned;
+no calibration is claimed.
 
 Reproduce: `load_days` + `sweep` in `crossover/alert_backtest.py` with the
-`real` pair entry from `crossover/config.py`.
+`real` pair entry from `crossover/config.py` (sweep uses buffered labels;
+`evaluate_day(..., estimates=...)` selects L1/L2 inputs).
