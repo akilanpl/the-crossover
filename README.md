@@ -119,7 +119,7 @@ Full steps, smoke tests, and cost notes:
 - `docs/specification/` — frozen Phase 0 baseline (v0.8): requirements,
   architecture, data contracts, alert policy, 16-case catalogue.
 - `docs/evidence.md` — measured results with sources and scope.
-- `docs/backtest/` — replay grids, reliability tables, replay-day exports.
+- `docs/backtest/` — replay grids, lead-time audits, replay-day exports.
 - `docs/phase-1/` … `docs/phase-6/` — phase implementation and acceptance
   evidence (historical; do not rewrite).
 - `docs/frontend-handoff/` — backend contract package for the frontend build.
