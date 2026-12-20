@@ -14,3 +14,8 @@ build-NotifyFunction:
 	mkdir -p "$(ARTIFACTS_DIR)/crossover"
 	cp $(HERE)notify_handler.py "$(ARTIFACTS_DIR)/"
 	cp $(PROJROOT)/crossover/*.py "$(ARTIFACTS_DIR)/crossover/"
+
+build-EvaluatorFunction:
+	mkdir -p "$(ARTIFACTS_DIR)/crossover"
+	cp $(HERE)evaluate_handler.py "$(ARTIFACTS_DIR)/"
+	cp $(PROJROOT)/crossover/*.py "$(ARTIFACTS_DIR)/crossover/"

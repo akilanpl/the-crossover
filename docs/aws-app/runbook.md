@@ -6,7 +6,7 @@ Template: `infra/aws/application/template.yaml` (SAM-validated;
 ## Pre-deployment gates (all must pass)
 
 1. `aws sts get-caller-identity` shows account `280337078293`,
-   region `ap-southeast-2`, unexpired session. If expired, the
+   region `ap-south-1`, unexpired session. If expired, the
    owner runs `aws sso login --profile crossover-dev`
    interactively on the Mac — never paste long-lived keys.
 2. `sam validate --lint` on the template: currently PASS.
@@ -23,7 +23,7 @@ sam build --template-file template.yaml
 sam deploy --template-file .aws-sam/build/template.yaml \
   --stack-name the-crossover-app-dev --capabilities CAPABILITY_NAMED_IAM \
   --resolve-s3 --confirm-changeset \
-  --profile crossover-dev --region ap-southeast-2
+  --profile crossover-dev --region ap-south-1
 ```
 
 Never deploy the source template directly (it bypasses the
@@ -36,7 +36,7 @@ Register the DEMO-J1 journey via curl, fetch it, submit a REPLAY
 outcome, confirm DynamoDB rows and zero provider calls; confirm a
 second user gets 404. Do not seed live polling.
 
-## Cost estimate (ap-southeast-2, idle demo)
+## Cost estimate (ap-south-1, idle demo)
 
 API Gateway HTTP API ($1.00/M requests), Lambda (256 MB, short
 invocations; free tier covers demo scale), DynamoDB on-demand

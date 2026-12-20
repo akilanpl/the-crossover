@@ -1,12 +1,12 @@
 # API smoke examples (run after deployment fills in API_URL/TOKEN)
 
 ```bash
-API_URL=https://<apiId>.execute-api.ap-southeast-2.amazonaws.com
+API_URL=https://<apiId>.execute-api.ap-south-1.amazonaws.com
 TOKEN=$(aws cognito-idp initiate-auth --client-id <clientId> \
   --auth-flow USER_PASSWORD_AUTH \
   --auth-parameters USERNAME=<demo-user>,PASSWORD=<demo-password> \
   --query AuthenticationResult.IdToken --output text \
-  --profile crossover-dev --region ap-southeast-2)
+  --profile crossover-dev --region ap-south-1)
 
 curl -s $API_URL/health | head -c 300; echo
 

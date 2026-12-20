@@ -10,6 +10,28 @@ Parameters:
   LogRetentionDays:
     Type: Number
     Default: 7
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Owner-approved email for the SNS subscription; empty creates none.
+  SweepRateMinutes:
+    Type: Number
+    Default: 5
+    Description: Scheduler tick cadence (not the provider poll cadence).
+  ScheduleState:
+    Type: String
+    Default: DISABLED
+    AllowedValues: [ENABLED, DISABLED]
+  SweepJourneyId:
+    Type: String
+    Default: ""
+    Description: Journey evaluated on each scheduler tick.
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+
+# Project region is ap-south-1 (see .env.example and the runbook).
+# Deploy with --region ap-south-1; the template itself is region-agnostic.
 
 Globals:
   Function:
@@ -155,6 +177,23 @@ Resources:
         - {Key: Environment, Value: !Ref Environment}
 
   # -- notification delivery ---------------------------------------
+  ObservationsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub the-crossover-${Environment}-observations
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: train_run_key, AttributeType: S}
+      KeySchema:
+        - {AttributeName: train_run_key, KeyType: HASH}
+      SSESpecification: {SSEEnabled: true}
+      Tags:
+        - {Key: Project, Value: TheCrossOver}
+        - {Key: Component, Value: Application}
+        - {Key: Environment, Value: !Ref Environment}
+
   NotifyTopic:
     Type: AWS::SNS::Topic
     Properties:
@@ -250,6 +289,85 @@ Resources:
             Method: GET
             Auth:
               Authorizer: NONE
+
+  EvaluatorFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      FunctionName: !Sub the-crossover-${Environment}-evaluator
+      CodeUri: lambda_src/
+      Handler: evaluate_handler.lambda_handler
+      Environment:
+        Variables:
+          JOURNEYS_TABLE: !Ref JourneysTable
+          EVENTS_TABLE: !Ref OutboxEventsTable
+          GROUPS_TABLE: !Ref OutboxGroupsTable
+          OUTCOMES_TABLE: !Ref OutcomesTable
+          OBSERVATIONS_TABLE: !Ref ObservationsTable
+          NOTIFY_QUEUE_URL: !Ref NotifyQueue
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref JourneysTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref OutboxEventsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref OutboxGroupsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref ObservationsTable
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt NotifyQueue.QueueName
+
+  SchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: scheduler.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: invoke-evaluator
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt EvaluatorFunction.Arn
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !GetAtt NotifyDLQ.Arn
+      Tags:
+        - {Key: Project, Value: TheCrossOver}
+        - {Key: Component, Value: Application}
+        - {Key: Environment, Value: !Ref Environment}
+
+  SweepSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: !Sub the-crossover-${Environment}-sweep
+      State: !Ref ScheduleState
+      ScheduleExpression: !Sub rate(${SweepRateMinutes} minutes)
+      ScheduleExpressionTimezone: UTC
+      FlexibleTimeWindow: {Mode: "OFF"}
+      Target:
+        Arn: !GetAtt EvaluatorFunction.Arn
+        RoleArn: !GetAtt SchedulerRole.Arn
+        Input: !Sub '{"journey_id": "${SweepJourneyId}"}'
+        RetryPolicy:
+          MaximumEventAgeInSeconds: 300
+          MaximumRetryAttempts: 2
+        DeadLetterConfig:
+          Arn: !GetAtt NotifyDLQ.Arn
+
+  AlertEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn: !Ref NotifyTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
 
   NotifyFunction:
     Type: AWS::Serverless::Function
