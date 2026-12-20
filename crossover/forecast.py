@@ -361,6 +361,148 @@ class L3GateDecision:
     minimum_evidence: str
 
 
+L2B_METHOD = "TRAIN1_L2B_HORIZON_AWARE_V1"
+L2B_BLEND_METHOD = "L2B_PRECISION_BLEND_V1"
+L2B_MIN_BUCKET_RUNS = 8
+# Remaining-stop buckets; spread must shrink as stops_remaining falls.
+L2B_BUCKETS = ((0, 2), (3, 5), (6, 10), (11, None))
+# Assumed live-side variance growth per remaining stop (documented
+# assumption, not a fitted value: no per-stop run histories exist yet).
+L2B_GROWTH_PER_STOP_MINUTES = 1.0
+
+TRAIN2_FITTED_SIGMA_MINUTES_V2 = 8.26
+TRAIN2_FITTED_SIGMA_SOURCE = (
+    "69 reported 12639/KPD departures, train-coverage.csv "
+    "(sample std of departure_delay_min)")
+
+
+def _l2b_quantile(sorted_values: list[float], prob: float) -> float:
+    if not sorted_values:
+        raise ForecastError("l2b bucket is empty")
+    if not 0.0 <= prob <= 1.0:
+        raise ForecastError("quantile probability must lie in [0, 1]")
+    position = (len(sorted_values) - 1) * prob
+    low = int(math.floor(position))
+    high = int(math.ceil(position))
+    if low == high:
+        return float(sorted_values[low])
+    return float(sorted_values[low] + (sorted_values[high] - sorted_values[low])
+                 * (position - low))
+
+
+def l2b_bucket_for(stops_remaining: int) -> tuple[int, int | None]:
+    """Assign a remaining-stop count to its versioned bucket."""
+    if isinstance(stops_remaining, bool) or not isinstance(stops_remaining, int):
+        raise ForecastError("stops_remaining must be an integer")
+    if stops_remaining < 0:
+        raise ForecastError("stops_remaining must be non-negative")
+    for low, high in L2B_BUCKETS:
+        if high is None or stops_remaining <= high:
+            if stops_remaining >= low:
+                return (low, high)
+    raise ForecastError("stops_remaining outside all buckets")  # unreachable
+
+
+def fit_l2b_buckets(changes: list) -> dict:
+    """Fit per-bucket delay-change distributions from run history.
+
+    `changes` holds (stops_remaining, delay_change_minutes) pairs
+    measured within single train runs (same run, two stop visits).
+    Returns bucket key -> {n, q10, q50, q90, std}. Buckets below
+    L2B_MIN_BUCKET_RUNS are still reported; `train1_l2b` refuses to
+    use them and falls back with an explicit reason.
+    """
+    grouped: dict = {}
+    for stops_remaining, delta in changes:
+        bucket = l2b_bucket_for(stops_remaining)
+        if not isinstance(delta, (int, float)) or isinstance(delta, bool) \
+                or not math.isfinite(delta):
+            raise ForecastError("delay changes must be finite numbers")
+        grouped.setdefault(bucket, []).append(float(delta))
+    fitted = {}
+    for bucket, values in grouped.items():
+        ordered = sorted(values)
+        mean = sum(ordered) / len(ordered)
+        variance = sum((v - mean) ** 2 for v in ordered) / len(ordered)
+        fitted[bucket] = {
+            "n": len(ordered),
+            "q10": _l2b_quantile(ordered, 0.10),
+            "q50": _l2b_quantile(ordered, 0.50),
+            "q90": _l2b_quantile(ordered, 0.90),
+            "std": math.sqrt(variance),
+        }
+    return fitted
+
+
+def train1_l2b(current_delay_minutes: float, stops_remaining: int,
+               buckets: dict,
+               fallback_profile: DelayProfile | None = None) -> DelayEstimate:
+    """L2b horizon-aware Train 1 arrival estimate (NEW; L0/L1/L2 kept).
+
+    Predicted arrival delay = current delay + bucket-median delay
+    change; spread comes from the bucket, so uncertainty shrinks as
+    the train nears the transfer stop. A bucket with fewer than
+    L2B_MIN_BUCKET_RUNS runs falls back to `train1_l1` with an
+    explicit reason instead of inventing support.
+    """
+    base = {"train_role": "TRAIN1", "event": "ARRIVAL",
+            "method": L2B_METHOD, "model_version": "L2b",
+            "estimator_version": L2B_METHOD}
+    if not isinstance(current_delay_minutes, (int, float)) \
+            or isinstance(current_delay_minutes, bool) \
+            or not math.isfinite(current_delay_minutes):
+        return DelayEstimate(usable=False, reasons=(TRAIN1_UNAVAILABLE, "l2b_bad_current_delay"), **base)
+    bucket = l2b_bucket_for(stops_remaining)
+    stats = buckets.get(bucket)
+    if stats is None or stats["n"] < L2B_MIN_BUCKET_RUNS:
+        fallback = train1_l1(fallback_profile)
+        return dataclasses.replace(
+            fallback, method=L2B_METHOD + "+FALLBACK_L1",
+            estimator_version=L2B_METHOD,
+            reasons=tuple(fallback.reasons) + ("l2b_bucket_below_support",))
+    current = float(current_delay_minutes)
+    return DelayEstimate(
+        usable=True, mean_minutes=current + stats["q50"],
+        sigma_minutes=float(stats["std"]),
+        q10_minutes=current + stats["q10"],
+        q50_minutes=current + stats["q50"],
+        q90_minutes=current + stats["q90"],
+        mean_provenance=Provenance.ESTIMATED,
+        confidence=DataConfidence.DEGRADED,
+        reasons=(f"l2b_bucket_{bucket[0]}_to_{bucket[1]}", f"n={stats['n']}"),
+        **base)
+
+
+def l2b_precision_blend(live_mean: float, live_sigma: float,
+                        prior_median: float, prior_sigma: float,
+                        stops_remaining: int) -> dict:
+    """L2b precision-weighted live/prior blend (NEW; L2 exp blend kept).
+
+    Live-side variance grows with remaining stops; the history weight
+    therefore rises with distance from the transfer stop. Returns the
+    blended mean/variance plus the weights for audit.
+    """
+    for name, value in (("live_mean", live_mean), ("live_sigma", live_sigma),
+                        ("prior_median", prior_median),
+                        ("prior_sigma", prior_sigma)):
+        if not isinstance(value, (int, float)) or isinstance(value, bool) \
+                or not math.isfinite(value):
+            raise ForecastError(f"l2b blend needs finite {name}")
+    if live_sigma < 0 or prior_sigma < 0:
+        raise ForecastError("l2b blend needs non-negative sigmas")
+    bucket = l2b_bucket_for(stops_remaining)
+    live_var = live_sigma ** 2 + (L2B_GROWTH_PER_STOP_MINUTES * stops_remaining) ** 2
+    prior_var = max(prior_sigma ** 2, 1e-9)
+    live_var = max(live_var, 1e-9)
+    weight_live = (1.0 / live_var) / (1.0 / live_var + 1.0 / prior_var)
+    mean = weight_live * live_mean + (1.0 - weight_live) * prior_median
+    variance = 1.0 / (1.0 / live_var + 1.0 / prior_var)
+    return {"method": L2B_BLEND_METHOD, "bucket": bucket,
+            "weight_live": weight_live,
+            "weight_prior": 1.0 - weight_live,
+            "mean_minutes": mean, "variance_minutes": variance}
+
+
 def l3_gate_status(n_independent_runs: int,
                    held_out_beats_baseline: bool = False) -> L3GateDecision:
     """L3 conditional gate: high-capacity model needs lawful scale + proof."""

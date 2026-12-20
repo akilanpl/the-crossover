@@ -536,3 +536,55 @@ def evaluate_connection(inputs: RiskInputs) -> ConnectionRisk:
                           reasons=("sampling_dependence_" + inputs.dependence.lower(),
                                    *bound_reasons),
                           **base)
+
+
+# New corridor default config version (INDEPENDENT remains the engine
+# default and stays selectable). Values are measured where stated;
+# association is observed, not a calibrated joint model.
+CORRIDOR_RISK_CONFIG_V2 = {
+    "version": "CORRIDOR_RISK_CONFIG_V2",
+    "dependence": SAMPLING_PAIRED,
+    "train2_sigma_minutes": 8.26,
+    "train2_sigma_source": "forecast.TRAIN2_FITTED_SIGMA_MINUTES_V2 "
+                           "(69 reported departures)",
+    "same_date_association": 0.615,
+    "association_source": "59 same-date KPD pairs "
+                          "(train-coverage.csv corridor history)",
+}
+
+
+def dependence_sensitivity(train1_estimate, train2_estimate, transfer,
+                           scheduled_arrival_1_utc, scheduled_departure_2_utc,
+                           paired: PairedDelaySamples,
+                           seed: int = 0,
+                           spreads=(3.0, 10.0)) -> dict:
+    """P(miss) across Train 2 spreads and both dependence modes.
+
+    Same marginal means everywhere; only the Train 2 spread and the
+    joint sampler change. Anything unusable is reported with its
+    reason, never silently dropped.
+    """
+    table = {}
+    for spread in spreads:
+        row = {}
+        varied = dataclasses.replace(train2_estimate,
+                                     sigma_minutes=float(spread))
+        independent = evaluate_connection(RiskInputs(
+            train1=train1_estimate, train2=varied, transfer=transfer,
+            scheduled_arrival_1_utc=scheduled_arrival_1_utc,
+            scheduled_departure_2_utc=scheduled_departure_2_utc,
+            seed=seed, dependence=SAMPLING_INDEPENDENT))
+        joint = evaluate_connection(RiskInputs(
+            train1=train1_estimate, train2=varied, transfer=transfer,
+            scheduled_arrival_1_utc=scheduled_arrival_1_utc,
+            scheduled_departure_2_utc=scheduled_departure_2_utc,
+            seed=seed, dependence=SAMPLING_PAIRED, paired=paired))
+        row["independent"] = {
+            "usable": independent.usable, "p_miss": independent.p_miss,
+            "reasons": list(independent.reasons)}
+        row["paired"] = {
+            "usable": joint.usable, "p_miss": joint.p_miss,
+            "reasons": list(joint.reasons)}
+        table[str(spread)] = row
+    return {"config_version": CORRIDOR_RISK_CONFIG_V2["version"],
+            "seed": seed, "by_spread": table}
