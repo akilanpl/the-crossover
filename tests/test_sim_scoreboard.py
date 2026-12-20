@@ -286,6 +286,26 @@ class ReplayDayExportTest(unittest.TestCase):
             self.assertIsNotNone(row["tier"])
 
 
+class QuietDayExportTest(unittest.TestCase):
+    def test_quiet_day_conditions(self):
+        doc = board.export_quiet_day(SIM_ROOT)
+        self.assertIn("SIMULATED", doc["status"])
+        self.assertIn("selection_rule", doc)
+        # Naive fires but the model never reaches Watch.
+        self.assertIsNotNone(doc["first_naive"])
+        self.assertNotIn(doc["model_max_tier"], ("WATCH", "ACT_NOW"))
+        for row in doc["stops"]:
+            self.assertNotIn(row["tier"], ("WATCH", "ACT_NOW", None)
+                             if row["t1_delay_observed"] is None
+                             else ("WATCH", "ACT_NOW"))
+        # No miss: cross-check against the journey labels.
+        import csv
+        with open(f"{SIM_ROOT}/journey_labels.csv", newline="") as handle:
+            labels = {r["run_id"]: r for r in csv.DictReader(handle)}
+        self.assertNotEqual(
+            labels[doc["run_id"]]["miss_delay_based"], "1")
+
+
 class FactMapCoverageTest(unittest.TestCase):
     def test_every_manifest_fact_type_mapped(self):
         seen = set()

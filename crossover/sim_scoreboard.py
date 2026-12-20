@@ -262,6 +262,123 @@ def export_replay_day(sim_root: str, *, buffer_minutes: float = 30.0,
     }
 
 
+def export_quiet_day(sim_root: str, *, buffer_minutes: float = 30.0,
+                     method: str = "L2", transfer_minutes: float = 8.0,
+                     cutoff_seconds: int = 120,
+                     seed: int = SEED) -> dict:
+    """Export one SIMULATED REPLAY day for the UI scrubber (second example).
+
+    Selection rule: test-split dates with no delay-based miss on which
+    the naive rule alerts at the buffer, taken in date order; the first
+    whose model replay never reaches WATCH. The tier check is the only
+    model input to selection.
+    T2 delays are latest-observed at/past each T1 report, as in
+    export_replay_day.
+    """
+    from crossover import sim_ladder, sim_loader
+    corridor = sim_loader.load_sim_corridor(sim_root)
+    labels = {label.run_id: label for label in corridor.labels}
+    t1_stops: dict[str, list] = {}
+    hub_sched: dict[str, dt.datetime] = {}
+    t2_seen: dict[str, list] = {}
+    for obs in corridor.observations:
+        if obs.stop_code == "HUB":
+            if obs.role == "T1" and obs.event == "ARR":
+                hub_sched.setdefault(obs.run_id, obs.sched_ts)
+            continue
+        if obs.role == "T1" and obs.observed \
+                and obs.delay_min is not None:
+            report = obs.sched_ts + dt.timedelta(
+                minutes=obs.report_lag_min or 0.0)
+            t1_stops.setdefault(obs.run_id, []).append({
+                "delay": obs.delay_min, "remaining": obs.stops_remaining,
+                "sched_ts": obs.sched_ts, "report_ts": report,
+                "age": obs.report_lag_min or 0.0})
+        elif (obs.role == "T2" and obs.observed
+                and obs.delay_min is not None):
+            report = obs.sched_ts + dt.timedelta(
+                minutes=obs.report_lag_min or 0.0)
+            t2_seen.setdefault(obs.run_id, []).append(
+                (report, obs.delay_min))
+    naive_threshold = buffer_minutes - transfer_minutes \
+        - cutoff_seconds / 60.0
+    candidates = []
+    for run_id, stops in t1_stops.items():
+        label = labels.get(run_id)
+        if label is None or label.split != "test":
+            continue
+        if label.miss_delay_based == 1:
+            continue
+        if run_id not in hub_sched:
+            continue
+        if not any(s["delay"] is not None
+                   and s["delay"] > naive_threshold for s in stops):
+            continue
+        candidates.append(run_id)
+    if not candidates:
+        raise ValueError("no quiet naive-alert day to export")
+    quantiles = (
+        _train_quantiles([
+            lab.t1_hub_arr_delay_min for lab in labels.values()
+            if lab.split == "train"
+            and lab.t1_hub_arr_delay_min is not None]),
+        _train_quantiles([
+            lab.t2_hub_dep_delay_min for lab in labels.values()
+            if lab.split == "train"
+            and lab.t2_hub_dep_delay_min is not None]),
+        sim_ladder._sim_prior([
+            lab.t1_hub_arr_delay_min for lab in labels.values()
+            if lab.split == "train"
+            and lab.t1_hub_arr_delay_min is not None]))
+    t1_stats, t2_stats, prior = quantiles
+    run_id = None
+    scored = None
+    for candidate in sorted(
+            candidates, key=lambda r: labels[r].service_date.isoformat()):
+        trial = score_run(
+            candidate, t1_stops[candidate],
+            {"hub_sched_arrival": hub_sched[candidate]},
+            buffer_minutes=buffer_minutes, method=method,
+            transfer_minutes=transfer_minutes,
+            cutoff_seconds=cutoff_seconds,
+            t1_stats=t1_stats, t2_stats=t2_stats, buckets=None,
+            prior=prior, seed=seed)
+        if not any(s["tier"] in ("WATCH", "ACT_NOW")
+                   for s in trial["stops"]):
+            run_id, scored = candidate, trial
+            break
+    if run_id is None or scored is None:
+        raise ValueError("no quiet naive-alert day stays below Watch")
+    label = labels[run_id]
+    for seen in t2_seen.values():
+        seen.sort()
+    stops = []
+    for row in scored["stops"]:
+        latest_t2 = None
+        for seen_ts, seen_delay in t2_seen.get(run_id, []):
+            if seen_ts <= dt.datetime.fromisoformat(row["report_ts"]):
+                latest_t2 = seen_delay
+            else:
+                break
+        stops.append({**row, "t2_delay_latest_observed": latest_t2})
+    return {
+        "status": "SIMULATED REPLAY for UI scrubber; not validation",
+        "selection_rule": ("test-split no-miss dates with a naive alert "
+                           "at buffer, in date order; first whose model "
+                           "replay stays below WATCH"),
+        "run_id": run_id, "service_date": label.service_date.isoformat(),
+        "buffer_minutes": buffer_minutes, "method": method, "seed": seed,
+        "transfer_minutes": transfer_minutes,
+        "cutoff_seconds": cutoff_seconds,
+        "t2_hub_dep_delay_observed": label.t2_hub_dep_delay_min,
+        "first_naive": scored["first_naive"],
+        "model_max_tier": max(
+            (s["tier"] for s in stops if s["tier"] is not None),
+            default=None),
+        "stops": stops,
+    }
+
+
 def summarize_cell(rows: list[dict]) -> dict:
     """Aggregate per-run score rows into precision/recall/Brier/lead."""
     usable = [r for r in rows if r["p"] is not None]
