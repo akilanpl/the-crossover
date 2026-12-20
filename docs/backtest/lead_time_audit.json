@@ -52,6 +52,11 @@
     "precision": 0.591,
     "recall": 0.765
    },
+   "L2b": {
+    "alerts": 37,
+    "lead_mean": 320.4,
+    "lead_median": 336.0
+   },
    "NAIVE": {
     "alerts": 38,
     "fa_per_journey": 0.181,
