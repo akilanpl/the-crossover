@@ -25,6 +25,7 @@ import datetime as dt
 import hashlib
 import math
 
+from crossover import config as config_mod
 from crossover import risk as risk_mod
 from crossover.domain import Journey, ensure_utc, utcnow
 from crossover.enums import (
@@ -76,20 +77,20 @@ class PolicyConfig:
 
     version: str = POLICY_VERSION
     watch_thresholds: dict = dataclasses.field(default_factory=lambda: {
-        CautionLevel.CAUTIOUS.value: 0.20,
-        CautionLevel.BALANCED.value: 0.30,
-        CautionLevel.RELAXED.value: 0.40})
+        CautionLevel.CAUTIOUS.value: config_mod.WATCH_THRESHOLD_CAUTIOUS,
+        CautionLevel.BALANCED.value: config_mod.WATCH_THRESHOLD_BALANCED,
+        CautionLevel.RELAXED.value: config_mod.WATCH_THRESHOLD_RELAXED})
     act_thresholds: dict = dataclasses.field(default_factory=lambda: {
-        CautionLevel.CAUTIOUS.value: 0.45,
-        CautionLevel.BALANCED.value: 0.60,
-        CautionLevel.RELAXED.value: 0.70})
-    clear_threshold: float = 0.15
-    confirmation_count: int = 2
-    cooldown_seconds: int = 900
-    stale_after_minutes: int = 25
-    high_freshness_minutes: int = 10
-    thin_buffer_seconds: int = 600
-    transfer_fallback_p90_seconds: int = 1200
+        CautionLevel.CAUTIOUS.value: config_mod.ACT_NOW_THRESHOLD_CAUTIOUS,
+        CautionLevel.BALANCED.value: config_mod.ACT_NOW_THRESHOLD_BALANCED,
+        CautionLevel.RELAXED.value: config_mod.ACT_NOW_THRESHOLD_RELAXED})
+    clear_threshold: float = config_mod.CLEAR_THRESHOLD
+    confirmation_count: int = config_mod.CONFIRMATION_EVALUATIONS
+    cooldown_seconds: int = config_mod.ALERT_COOLDOWN_SECONDS
+    stale_after_minutes: int = config_mod.STALE_AFTER_MINUTES
+    high_freshness_minutes: int = config_mod.HIGH_FRESHNESS_MINUTES
+    thin_buffer_seconds: int = config_mod.THIN_BUFFER_SECONDS
+    transfer_fallback_p90_seconds: int = config_mod.TRANSFER_FALLBACK_P90_SECONDS
     min_valid_samples: int = risk_mod.MIN_VALID_MONTE_CARLO_SAMPLES
     nominal_samples: int = risk_mod.MONTE_CARLO_SAMPLES
     # Empty by default: the frozen catalogue authorizes no Train 1
@@ -97,7 +98,7 @@ class PolicyConfig:
     # subfixtures). The mechanism is retained for a future policy
     # version, which must explicitly allowlist its methods.
     allowed_train1_prior_methods: tuple = ()
-    implausible_jump_minutes: float = 90.0
+    implausible_jump_minutes: float = config_mod.IMPLAUSIBLE_JUMP_MINUTES
     corroboration_tolerance_minutes: float = 15.0
     enable_data_gap_notification: bool = True
 

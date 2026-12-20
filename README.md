@@ -1,6 +1,8 @@
 # The CrossOver
 
-The CrossOver is an AWS-powered railway connection-risk prediction system. It monitors a passenger's two-train connection — an incoming train (Train 1) and an onward train (Train 2) sharing one transfer station — estimates the probability of missing the connection, and issues deterministic, explainable alerts (`FINE`, `WATCH`, `ACT NOW`, `CLEARED`, `NOT SURE`) with next-service alternatives when action is required.
+The CrossOver monitors a passenger's two-train connection — an incoming train (Train 1) and an onward train (Train 2) sharing one transfer station — estimates the probability of missing the connection, and issues deterministic, explainable alerts (`FINE`, `WATCH`, `ACT NOW`, `CLEARED`, `NOT SURE`) with next-service alternatives when action is required.
+
+> Research prototype, replay mode, `NOT_CALIBRATED`. The domain engine, scheduled evaluator, and application API are implemented and tested; AWS deployment is defined as code but not yet deployed, live provider polling is disabled, and no notification has ever been sent. Results: alert backtest over 59 corridor days ([table](docs/backtest/alert-backtest.md)) — zero historical misses under the stated assumed transfer, buffers ≥25 min alert-free; Train 2 spread fitted at 8.26 min; P(miss) calibration blocked on genuine outcome labels (see [calibration report](docs/calibration/report.md)).
 
 ## Project status
 

@@ -35,12 +35,13 @@ import math
 import random
 import statistics
 
+from crossover import config as config_mod
 from crossover.domain import ensure_utc
 from crossover.forecast import DelayEstimate, sample_quantile_interpolation
 from crossover.transfer import TransferDistribution, sample_transfer_seconds
 
-MONTE_CARLO_SAMPLES = 2000
-MIN_VALID_MONTE_CARLO_SAMPLES = 1600
+MONTE_CARLO_SAMPLES = config_mod.MONTE_CARLO_SAMPLES
+MIN_VALID_MONTE_CARLO_SAMPLES = config_mod.MIN_VALID_MONTE_CARLO_SAMPLES
 RISK_MODEL_VERSION = "JOINT_MONTE_CARLO_P_MISS_V1"
 RNG_ALGORITHM = "PYTHON_RANDOM_MERSENNE_TWISTER_V1"
 

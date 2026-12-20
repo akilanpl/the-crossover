@@ -38,6 +38,7 @@ import dataclasses
 import datetime as dt
 import math
 
+from crossover import config as config_mod
 from crossover.domain import STALE_AFTER_MINUTES, Clock, TrainObservation, ensure_utc, utcnow
 from crossover.enums import DataConfidence, ObservationQuality, Provenance
 from crossover.profiles import DelayProfile
@@ -48,9 +49,9 @@ L1_METHOD = "L1_HISTORICAL_EMPIRICAL_V1"
 L2_METHOD = "L2_FRESHNESS_ESTIMATOR_V1"
 L3_SAMPLING_METHOD = "PIECEWISE_LINEAR_Q10_Q50_Q90_WITH_LINEAR_TAIL_EXTRAPOLATION_V1"
 
-TRAIN1_BASELINE_SIGMA_MINUTES = 10.0
-TRAIN2_BASE_SIGMA_MINUTES = 3.0
-TRAIN2_UNCERTAINTY_GROWTH_PER_HOUR = 4.0
+TRAIN1_BASELINE_SIGMA_MINUTES = config_mod.TRAIN1_BASELINE_SIGMA_MINUTES
+TRAIN2_BASE_SIGMA_MINUTES = config_mod.TRAIN2_BASE_SIGMA_MINUTES
+TRAIN2_UNCERTAINTY_GROWTH_PER_HOUR = config_mod.TRAIN2_UNCERTAINTY_GROWTH_PER_HOUR
 L2_FRESHNESS_TAU_MINUTES = 25.0
 L2_UNCERTAINTY_GROWTH_PER_HOUR = 4.0
 

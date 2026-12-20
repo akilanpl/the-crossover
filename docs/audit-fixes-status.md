@@ -10,6 +10,6 @@ reliability; (5) config module + CI + LICENSE + README line.
 - item 4: DONE (crossover/alert_backtest.py + CLI, docs/backtest/ JSON+table, 59 days; verified zero historical misses under stated assumption from raw CSV)
 - item 5: DONE (train1_l2b + precision blend + bucket fitter, L0/L1/L2 untouched, amendment note)
 - item 8: DONE (TRAIN2 spread 8.26 fitted from 69 runs, CORRIDOR_RISK_CONFIG_V2 paired default, sensitivity report from run code)
-- item 7: pending
-- item 6: pending
+- item 7: DONE (hard-fact/correction routes + admin gate, live departure detection, pending-fact flow through evaluator)
+- item 6: DONE (sweep reliability table via calibration.py measurement only, docs/backtest/reliability.md)
 - item 12: pending
