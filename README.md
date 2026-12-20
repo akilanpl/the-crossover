@@ -57,7 +57,9 @@ thresholds as-is and a fixed assumed 8-minute transfer:
 
 Caveat: every input is fabricated by a local generator, so this table measures
 only self-consistency under stress — it is not validation, and L2b's zero
-recall means it must stay out of any alerting default. Full grid:
+recall means it must stay out of any alerting default. Lead time is minutes
+from first alert to the latest boardable instant (larger = earlier); the naive
+rule fires earlier with more false alarms, L2 later with fewer. Full grid:
 [sim_alert_scoreboard.md](docs/backtest/sim_alert_scoreboard.md).
 
 ## Local setup

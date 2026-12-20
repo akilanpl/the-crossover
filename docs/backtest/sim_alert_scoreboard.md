@@ -42,10 +42,37 @@ evaluated to **ACT_NOW with a notification group** in the same cycle that
 ingested the report (time-to-alert 0.0 by construction — the fact is applied
 when its report is processed, not predicted ahead). No run was unevaluable.
 
-## Plain reading
+## What "lead time" means
 
-- The model (L2) **beats the naive rule on lead time** at every buffer where
-  both fire (e.g. test buffer 30: 245 min vs 303 min; buffer 60: 229 vs 280).
+Lead time is minutes from the first alert report to the latest boardable
+instant (Train 2 actual departure minus cutoff); **larger means an earlier
+alert**. Positive values alert before the train can no longer be boarded.
+
+## Plain reading (corrected)
+
+- The naive rule fires **earlier** (larger lead) than L2 at every buffer,
+  because it needs only one threshold crossing while L2 pays ~50–60 min for
+  the frozen two-consecutive-evaluation confirmation (test buffer 30: naive
+  303 min vs L2 245 min). L2 wins on precision and false alarms instead
+  (buffer 30: P 0.59 vs 0.45, FA/journey 0.08 vs 0.18).
+
+## Lead-time audit (test split; means match the grid above)
+
+| Buffer | Side | Alerts (first-stop / later) | Precision | Recall | FA/journey | Lead mean | Lead median |
+|---|---:|---:|:---:|:---:|:---:|:---:|:---:|
+| 20 | L2 | 48 (0 / 48) | 0.333 | 0.941 | 0.276 | 276.4 | 292.5 |
+| 20 | naive | 61 (18 / 43) | 0.279 | 1.000 | 0.379 | 336.4 | 364.0 |
+| 25 | L2 | 32 (0 / 32) | 0.438 | 0.824 | 0.155 | 269.0 | 290.0 |
+| 25 | naive | 48 (14 / 34) | 0.354 | 1.000 | 0.267 | 326.3 | 364.5 |
+| 30 | L2 | 22 (0 / 22) | 0.591 | 0.765 | 0.078 | 245.4 | 255.5 |
+| 30 | naive | 38 (9 / 29) | 0.447 | 1.000 | 0.181 | 303.0 | 313.0 |
+| 40 | L2 | 11 (0 / 11) | 0.636 | 0.412 | 0.034 | 212.8 | 184.0 |
+| 40 | naive | 19 (2 / 17) | 0.632 | 0.706 | 0.060 | 249.8 | 229.0 |
+
+L2 first-stop alerts are structurally zero: confirmation needs two
+consecutive qualifying evaluations, impossible at the first stop. The naive
+rule's first-stop alerts (18 at buffer 20, falling to 2 at buffer 40) are
+prior-free single-threshold crossings on thin early evidence.
 - **L2b failed at alert level**: 0 recall in every buffer/split cell. Its
   shrinking spread keeps p(miss) below 0.30 until the final stop, so the
   frozen two-consecutive-evaluation rule never confirms. This does not
