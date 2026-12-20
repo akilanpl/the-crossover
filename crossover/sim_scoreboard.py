@@ -12,6 +12,7 @@ separately with time-to-alert measured from the report time.
 """
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import math
 
@@ -115,6 +116,12 @@ def score_run(run_id, t1_stops, label, *, buffer_minutes, method,
                 fallback_profile=prior)
             if not est.usable:
                 continue
+            # Per-stop lineage: without a distinct observation id the
+            # policy dedup treats every stop as a replay of the first
+            # (stale p, frozen streaks). The estimate math is unchanged.
+            est = dataclasses.replace(
+                est,
+                observation_id=f"{run_id}-{obs['remaining']}-l2b")
         src = obs["report_ts"]
         try:
             risk = risk_mod.evaluate_connection(risk_mod.RiskInputs(

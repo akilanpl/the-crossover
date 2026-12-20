@@ -90,6 +90,36 @@ class DeterminismAndGateTest(unittest.TestCase):
         self.assertEqual(out["usable_evals"], 0)
 
 
+class L2bLineageTest(unittest.TestCase):
+    def test_l2b_per_stop_probabilities_vary(self):
+        # Regression: L2b estimates once carried no per-stop observation
+        # id, so the policy dedup replayed the first stop's p forever.
+        import datetime as dt
+        from crossover import forecast as forecast_mod
+        base = dt.datetime(2026, 1, 5, 6, 0, tzinfo=dt.timezone.utc)
+        stops = [
+            {"delay": -2.0, "remaining": 8,
+             "sched_ts": base, "report_ts": base, "age": 1.0},
+            {"delay": 45.0, "remaining": 1,
+             "sched_ts": base + dt.timedelta(hours=6),
+             "report_ts": base + dt.timedelta(hours=6), "age": 1.0},
+        ]
+        buckets = {bucket: {"n": 100, "q10": -5.0, "q50": 0.0,
+                             "q90": 8.0, "std": 8.0}
+                   for bucket in ((0, 2), (3, 5), (6, 10), (11, None))}
+        out = board.score_run(
+            "FIXT", stops, {"hub_sched_arrival":
+                            base + dt.timedelta(hours=7)},
+            buffer_minutes=30, method="L2b", transfer_minutes=8.0,
+            cutoff_seconds=120, t1_stats=TINY_STATS, t2_stats=TINY_T2,
+            buckets=buckets, prior=None, seed=99)
+        seen = [s["p_miss"] for s in out["stops"]
+                if s["p_miss"] is not None]
+        self.assertEqual(len(seen), 2)
+        self.assertNotEqual(seen[0], seen[1])
+        self.assertGreater(seen[1], seen[0])
+
+
 class SummarizeCellTest(unittest.TestCase):
     def test_hand_computed_metrics(self):
         rows = [
