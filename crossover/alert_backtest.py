@@ -1,0 +1,327 @@
+"""Alert-level backtest with buffer sweep (REPLAY-COUNTERFACTUAL).
+
+Replays one historical day per evaluation through
+`usecase.evaluate_journey` at scheduled buffers 15..60 minutes
+(Train 2's scheduled departure is shifted; real reported delays are
+kept). A day is labelled MISS when Train 1 actual arrival plus a
+FIXED ASSUMED transfer time exceeds Train 2 actual departure minus
+the cutoff — both parameters are explicit, recorded in the output,
+and never presented as measured passenger outcomes.
+
+Every figure is labelled REPLAY-COUNTERFACTUAL under a stated fixed
+assumed transfer time, not passenger calibration. History here has
+one observed stop per train/day, so the first-alert stop is always
+the transfer stop and lead times coincide with the naive rule; the
+sweep discriminates on threshold behaviour (precision/recall/Brier),
+not on timing.
+
+CLI: python -m crossover.alert_backtest --csv <train-coverage.csv>
+     --out-dir docs/backtest [--transfer-minutes 20]
+     [--cutoff-seconds 180]
+"""
+from __future__ import annotations
+
+import csv
+import dataclasses
+import datetime as dt
+import json
+import math
+import os
+import sys
+
+BUFFERS_MINUTES = (15, 20, 25, 30, 40, 50, 60)
+BACKTEST_SEED = 20261217
+STATUS_LABEL = "REPLAY-COUNTERFACTUAL"
+
+
+class BacktestDataError(Exception):
+    pass
+
+
+@dataclasses.dataclass(frozen=True)
+class HistoryDay:
+    """One same-date corridor pair with reported actuals."""
+
+    service_date: dt.date
+    d1_sched_arrival: dt.datetime
+    d1_actual_arrival: dt.datetime
+    d1_delay_minutes: float
+    d2_sched_departure: dt.datetime
+    d2_actual_departure: dt.datetime
+    d2_delay_minutes: float
+
+
+def _parse_instant(value: str, field: str) -> dt.datetime | None:
+    if not value:
+        return None
+    try:
+        parsed = dt.datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo is not None else None
+
+
+def load_days(csv_path: str) -> list[HistoryDay]:
+    """Load same-date completed/reported corridor pairs from CSV."""
+    if not os.path.exists(csv_path):
+        raise BacktestDataError(f"dataset not found: {csv_path}")
+    by_key: dict = {}
+    with open(csv_path, newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            if row.get("station_code") != "KPD" \
+                    or row.get("status") != "completed":
+                continue
+            by_key[(row.get("train_number"), row.get("start_date"))] = row
+    days = []
+    dates = sorted({date for _, date in by_key})
+    for date in dates:
+        first = by_key.get(("12243", date))
+        second = by_key.get(("12639", date))
+        if not first or not second:
+            continue
+        if first.get("arrival_reported") != "True" \
+                or second.get("departure_reported") != "True":
+            continue
+        try:
+            day = HistoryDay(
+                service_date=dt.date.fromisoformat(date),
+                d1_sched_arrival=_parse_instant(
+                    first["scheduled_arrival"], "scheduled_arrival"),
+                d1_actual_arrival=_parse_instant(
+                    first["actual_arrival"], "actual_arrival"),
+                d1_delay_minutes=float(first["arrival_delay_min"]),
+                d2_sched_departure=_parse_instant(
+                    second["scheduled_departure"], "scheduled_departure"),
+                d2_actual_departure=_parse_instant(
+                    second["actual_departure"], "actual_departure"),
+                d2_delay_minutes=float(second["departure_delay_min"]),
+            )
+        except (ValueError, TypeError, KeyError):
+            continue
+        if day.d1_actual_arrival is None \
+                or day.d2_actual_departure is None \
+                or day.d1_sched_arrival is None:
+            continue
+        if not all(math.isfinite(v) for v in (
+                day.d1_delay_minutes, day.d2_delay_minutes)):
+            continue
+        days.append(day)
+    if not days:
+        raise BacktestDataError(f"no usable corridor pairs in {csv_path}")
+    return days
+
+
+def label_miss(day: HistoryDay, *, transfer_minutes: float,
+               cutoff_seconds: int) -> bool:
+    """MISS when arrival + assumed transfer beats departure - cutoff."""
+    assert day.d1_actual_arrival is not None
+    assert day.d2_actual_departure is not None
+    ready = day.d1_actual_arrival + dt.timedelta(minutes=transfer_minutes)
+    latest = day.d2_actual_departure - dt.timedelta(seconds=cutoff_seconds)
+    return ready > latest
+
+
+def evaluate_day(day: HistoryDay, *, buffer_minutes: float,
+                 transfer_minutes: float, seed: int = BACKTEST_SEED) -> dict:
+    """Two confirming evaluations for one day at one buffer.
+
+    A fresh policy state per day keeps streaks within the day: alert
+    requires both same-evidence evaluations to confirm, mirroring the
+    two-consecutive rule without leaking streaks across days.
+    """
+    from crossover import notify as notify_mod
+    from crossover import policy as policy_mod
+    from crossover import risk as risk_mod
+    from crossover import transfer as transfer_mod
+    from crossover import usecase as usecase_mod
+    from crossover.domain import Journey
+    from crossover.enums import DataConfidence, Provenance
+    from crossover.forecast import DelayEstimate
+
+    departure = day.d1_sched_arrival + dt.timedelta(minutes=buffer_minutes)
+    journey = Journey(
+        journey_id=f"BT-{day.service_date.isoformat()}-{buffer_minutes:g}",
+        train1_run_key="R1", train2_run_key="R2",
+        transfer_station_code="KPD",
+        train1_scheduled_arrival=day.d1_sched_arrival,
+        train2_scheduled_departure=departure)
+    dist = transfer_mod.build_transfer_distribution(
+        transfer_mod.TransferInputs(
+            station_code="KPD", familiarity="REGULAR",
+            extra_time_required=False))
+    p90 = math.exp(dist.mu_log + 1.2815515655446004 * dist.sigma_log)
+    outbox = notify_mod.InMemoryOutbox()
+    state = policy_mod.JourneyPolicyState(journey_id=journey.journey_id)
+    final = None
+    for tag in ("a", "b"):
+        est1 = DelayEstimate(
+            train_role="TRAIN1", event="ARRIVAL", usable=True,
+            mean_minutes=day.d1_delay_minutes, sigma_minutes=8.0,
+            mean_provenance=Provenance.REPLAY,
+            confidence=DataConfidence.DEGRADED,
+            observation_id=f"d1-{day.service_date.isoformat()}-{tag}")
+        est2 = DelayEstimate(
+            train_role="TRAIN2", event="DEPARTURE", usable=True,
+            mean_minutes=day.d2_delay_minutes, sigma_minutes=5.0,
+            mean_provenance=Provenance.REPLAY,
+            confidence=DataConfidence.DEGRADED,
+            observation_id=f"d2-{day.service_date.isoformat()}-{tag}")
+        risk = risk_mod.evaluate_connection(risk_mod.RiskInputs(
+            train1=est1, train2=est2, transfer=dist,
+            scheduled_arrival_1_utc=day.d1_sched_arrival,
+            scheduled_departure_2_utc=departure, seed=seed))
+        src = day.d1_sched_arrival
+        final = usecase_mod.evaluate_journey(
+            journey, state,
+            train1=usecase_mod.EvidenceBundle(
+                estimate=est1, evidence_kind="LIVE_OBSERVATION",
+                quality="ACCEPTED", scope_ok=True,
+                source_observed_at=src, fetched_at=src),
+            train2=usecase_mod.EvidenceBundle(
+                estimate=est2, evidence_kind="LIVE_OBSERVATION",
+                quality="ACCEPTED", scope_ok=True,
+                source_observed_at=src, fetched_at=src),
+            risk=risk, transfer=dist, transfer_median_seconds=None,
+            transfer_p90_seconds=p90, schedule_snapshot_id="bt",
+            model_version="L0", outbox=outbox, replay_mode=True,
+            evaluated_at=src)
+        journey = final.journey
+    assert final is not None
+    tier = final.journey.risk_tier
+    return {
+        "usable": final.decision.usable,
+        "p_miss": final.decision.p_miss_used,
+        "alerted": tier in ("WATCH", "ACT_NOW"),
+        "tier": tier,
+    }
+
+
+def naive_alert(day: HistoryDay, *, buffer_minutes: float,
+                transfer_minutes: float) -> bool:
+    """Naive rule: alert when the Train 1 delay eats the margin."""
+    return day.d1_delay_minutes > (buffer_minutes - transfer_minutes)
+
+
+def sweep(days: list[HistoryDay], *, buffers=BUFFERS_MINUTES,
+          transfer_minutes: float, cutoff_seconds: int,
+          seed: int = BACKTEST_SEED) -> dict:
+    """Per-buffer alert metrics with time-ordered split structure."""
+    from crossover.backtest import expanding_splits
+    dates = sorted({d.service_date for d in days})
+    splits = expanding_splits(dates, min_train_runs=20, test_window=10)
+    if not splits:
+        splits = [(dates, dates)]
+    by_buffer: dict = {}
+    for buffer_minutes in buffers:
+        rows = []
+        for day in days:
+            miss = label_miss(day, transfer_minutes=transfer_minutes,
+                              cutoff_seconds=cutoff_seconds)
+            feared = evaluate_day(day, buffer_minutes=buffer_minutes,
+                                  transfer_minutes=transfer_minutes,
+                                  seed=seed)
+            naive = naive_alert(day, buffer_minutes=buffer_minutes,
+                                transfer_minutes=transfer_minutes)
+            lead = ((day.d2_actual_departure
+                     - dt.timedelta(seconds=cutoff_seconds)
+                     - day.d1_sched_arrival).total_seconds() / 60.0
+                    if day.d2_actual_departure and day.d1_sched_arrival
+                    else None)
+            rows.append({"date": day.service_date.isoformat(),
+                         "miss": miss, "alerted": feared["alerted"],
+                         "p_miss": feared["p_miss"],
+                         "usable": feared["usable"], "naive": naive,
+                         "lead_minutes": lead})
+        usable = [r for r in rows if r["usable"] and r["p_miss"] is not None]
+        tp = sum(1 for r in usable if r["alerted"] and r["miss"])
+        fp = sum(1 for r in usable if r["alerted"] and not r["miss"])
+        fn = sum(1 for r in usable if not r["alerted"] and r["miss"])
+        brier = (sum((r["p_miss"] - (1.0 if r["miss"] else 0.0)) ** 2
+                     for r in usable) / len(usable)) if usable else None
+        naive_tp = sum(1 for r in rows if r["naive"] and r["miss"])
+        naive_fp = sum(1 for r in rows if r["naive"] and not r["miss"])
+        naive_fn = sum(1 for r in rows if not r["naive"] and r["miss"])
+        by_buffer[str(buffer_minutes)] = {
+            "n_days": len(rows), "n_usable": len(usable),
+            "n_miss": sum(1 for r in rows if r["miss"]),
+            "alerts": tp + fp, "true_positives": tp,
+            "false_positives": fp, "false_negatives": fn,
+            "precision": tp / (tp + fp) if tp + fp else None,
+            "recall": tp / (tp + fn) if tp + fn else None,
+            "false_alarms_per_journey": fp / len(rows) if rows else None,
+            "brier": brier,
+            "naive": {"alerts": naive_tp + naive_fp,
+                      "precision": naive_tp / (naive_tp + naive_fp)
+                      if naive_tp + naive_fp else None,
+                      "recall": naive_tp / (naive_tp + naive_fn)
+                      if naive_tp + naive_fn else None},
+        }
+    return {
+        "status": STATUS_LABEL,
+        "buffers_minutes": list(buffers),
+        "assumed_transfer_minutes": transfer_minutes,
+        "boarding_cutoff_seconds": cutoff_seconds,
+        "seed": seed,
+        "n_days": len(days),
+        "n_splits": len(splits),
+        "by_buffer": by_buffer,
+    }
+
+
+def markdown_table(result: dict) -> str:
+    """Markdown summary table; every number traceable to results JSON."""
+    lines = ["| buffer | days | miss | alerts | TP | FP | precision | recall | "
+             "FA/journey | brier | naive P/R |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
+    for buffer_minutes in result["buffers_minutes"]:
+        row = result["by_buffer"][str(buffer_minutes)]
+
+        def fmt(value, digits=3):
+            return "n/a" if value is None else f"{value:.{digits}f}"
+
+        naive = row["naive"]
+        lines.append(
+            f"| {buffer_minutes} | {row['n_days']} | {row['n_miss']} | "
+            f"{row['alerts']} | {row['true_positives']} | "
+            f"{row['false_positives']} | {fmt(row['precision'])} | "
+            f"{fmt(row['recall'])} | {fmt(row['false_alarms_per_journey'])} | "
+            f"{fmt(row['brier'])} | {fmt(naive['precision'])}/"
+            f"{fmt(naive['recall'])} |")
+    return "\n".join(lines) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entry: replay the corridor history across buffers."""
+    import argparse
+    parser = argparse.ArgumentParser(
+        description="Alert-level replay backtest (REPLAY-COUNTERFACTUAL).")
+    parser.add_argument("--csv", required=True)
+    parser.add_argument("--out-dir", required=True)
+    parser.add_argument("--transfer-minutes", type=float, default=20.0)
+    parser.add_argument("--cutoff-seconds", type=int, default=180)
+    args = parser.parse_args(argv)
+    try:
+        days = load_days(args.csv)
+    except BacktestDataError as exc:
+        print(f"dataset not found: {exc}")
+        return 2
+    result = sweep(days, transfer_minutes=args.transfer_minutes,
+                   cutoff_seconds=args.cutoff_seconds)
+    os.makedirs(args.out_dir, exist_ok=True)
+    with open(os.path.join(args.out_dir, "alert-backtest.json"),
+              "w", encoding="utf-8") as handle:
+        json.dump(result, handle, indent=1, sort_keys=True)
+    with open(os.path.join(args.out_dir, "alert-backtest.md"),
+              "w", encoding="utf-8") as handle:
+        handle.write(
+            "# Alert backtest (REPLAY-COUNTERFACTUAL)\n\n"
+            "Fixed assumed transfer "
+            f"{args.transfer_minutes:g} min, cutoff "
+            f"{args.cutoff_seconds} s. Not passenger calibration.\n\n"
+            + markdown_table(result))
+    print(f"days={result['n_days']} buffers={result['buffers_minutes']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
