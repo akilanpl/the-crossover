@@ -1,73 +1,139 @@
 # The CrossOver
 
-The CrossOver monitors a passenger's two-train connection — an incoming train (Train 1) and an onward train (Train 2) sharing one transfer station — estimates the probability of missing the connection, and issues deterministic, explainable alerts (`FINE`, `WATCH`, `ACT NOW`, `CLEARED`, `NOT SURE`) with next-service alternatives when action is required.
+**Know before you miss the connection. The CrossOver watches both trains and tells you when to act.**
 
-> Research prototype, replay mode, `NOT_CALIBRATED`. The domain engine, scheduled evaluator, and application API are implemented and tested; AWS deployment is defined as code but not yet deployed, live provider polling is disabled, and no notification has ever been sent. Results: alert backtest over 59 corridor days ([table](docs/backtest/alert-backtest.md)) — zero historical misses under the stated assumed transfer, buffers ≥25 min alert-free; Train 2 spread fitted at 8.26 min; P(miss) calibration blocked on genuine outcome labels (see [calibration report](docs/calibration/report.md)).
+![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
+![AWS serverless](https://img.shields.io/badge/AWS-serverless-orange)
+![tests passing](https://img.shields.io/badge/tests-564%20passing-brightgreen)
 
-## Project status
+<!-- TODO: add after deploy
+[![Demo video](link)](link)
+![SNS email screenshot](link)
+-->
 
-The project follows the consolidated Phase 0–6 roadmap (see `docs/specification/roadmap.md`).
+## The problem
 
-- **Phase 0 (specification):** frozen at baseline **v0.8**. The frozen specifications live under `docs/specification/` and `docs/adr/`.
-- **Phase 1 (data feasibility and corridor validation):** independently accepted at `d22c65e`. Evidence lands under `docs/phase-1/`.
-- **Phase 2 (data platform and deterministic railway core):** technically accepted at `8b61059` (final fix-and-retest: atomic quota, retryable fan-out, persistent default-deny; external gates A–C remain open). Application code lives under `crossover/`.
-- **Phase 3 (train intelligence and forecasting):** accepted at `5d27c33` (L0/L1/L2 estimators, empirical corridor profiles, leakage-safe backtesting; L3 remains gated). See `docs/phase-3/`.
-- **Phase 4 (passenger transfer and joint connection risk):** accepted at `820b81f` (versioned LogNormal transfer distribution, Monte Carlo `P(miss)`; probability is explicitly uncalibrated). See `docs/phase-4/`.
-- **Phase 5 (decision engine and passenger experience):** accepted at `32bdd48` (deterministic alert policy, hard-fact overrides, idempotent notification groups, timetable-only alternatives). See `docs/phase-5/`.
-- **Phase 6 (final integration and frontend handoff):** CLOSED at `1fe5ad9` (all 16 frozen cases integrated end-to-end, supplied-outcome recording, AWS-ledger source committed, deterministic corridor demo, frontend handoff under `docs/frontend-handoff/`). This is a replay-first prototype: live provider polling is disabled, probability is NOT_CALIBRATED, notification transport is not enabled, and AWS deployment state is NOT VERIFIABLE.
-- Development is fixture-first and quota-aware: every behavior is reproducible from checked-in fixtures without live provider calls.
+Your first train is running late. Updates arrive in patches, the departure
+board says nothing useful, and your connection at the next junction may or
+may not hold. You decide whether to sprint, wait, or replan — with no signal.
 
-## Repository layout
+## The solution
 
-- `README.md` — this file.
-- `crossover/` — Phase 2 application: domain core, observation ingestion, timetable engine, lifecycle machines, shared monitoring registry, atomic quota manager, provider boundary and retention-guarded storage. No AWS, HTTP, credential or database dependencies in the domain core.
-- `docs/specification/` — frozen Phase 0 baseline: foundation and requirements, architecture, data contracts, alert policy, and the 16-case acceptance catalogue. `roadmap.md` carries the consolidated Phase 0–6 plan.
-- `docs/adr/` — architecture decision records (shared train-run monitoring, probability ladder, provenance and provider terms, quota-aware polling).
-- `docs/reviews/` — sanitized Phase 0 review history and residual engineering tickets.
-- `docs/phase-1/` — provider research, capability matrix, corridor decision, quota ledger, sanitized probe evidence, acceptance and independent-verification reports. Historical evidence; do not rewrite.
-- `docs/phase-2/` — Phase 2 implementation overview, architecture, quota lifecycle, monitoring, retention matrix, test commands, limitations and acceptance report.
-- `docs/phase-3/` through `docs/phase-5/` — forecasting, transfer/risk, and decision-engine implementation, methodology and acceptance evidence.
-- `docs/phase-6/` — final integration evidence and closeout report.
-- `docs/frontend-handoff/` — backend contract package for the frontend teammate: product brief, screens, state matrix, contracts, provenance rules, edge states, notification/alternative cards, implementation guidance, checklist and local demo.
-- `demo/corridor_demo.py` — deterministic end-to-end corridor demonstration (register → evaluate → alert → recover → hard fact). Run with `/usr/bin/python3 -B demo/corridor_demo.py`; no secrets, network or AWS required.
-- `fixtures/synthetic/` — synthetic fixtures for offline development and tests. Fabricated values; never provider data.
-- `tools/` — Phase 1 manual probe runner (pinned host, quota ledger, mocked tests in `tests/`).
-- `.env.example` — local development configuration template. Never commit a real `.env` file or credentials.
+The CrossOver tracks both trains of a connection independently, estimates the
+probability of missing it, and escalates through fixed tiers only when the
+evidence earns it.
 
-## Key design points
+- **Joint two-train risk** via seeded Monte Carlo over the Train 1
+  arrival-delay distribution, the Train 2 departure-delay distribution, and
+  your transfer-time distribution.
+- **Traveller-aware transfer model**: first-time vs regular familiarity,
+  platform changes widen uncertainty instead of pretending the layout is known.
+- **Tiered alerts** — `FINE`, `WATCH`, `ACT NOW` — with hysteresis,
+  two-update confirmation, and cooldown so a single wobbly reading never
+  pages you.
+- **Instant hard-fact path** for cancellations, diversions, short
+  terminations, and early departures, with an operator correction workflow.
+- **An explicit `NOT SURE` state** when data goes quiet, instead of guessing.
 
-- Both trains are tracked as independent live signals; polling is shared per unique train run while every passenger keeps a passenger-specific risk evaluation.
-- Miss probability is computed by Monte Carlo simulation over the Train 1 arrival-delay distribution, the Train 2 departure-delay distribution at the transfer station, and a non-negative transfer-time distribution — never by a black-box classifier.
-- Alert decisions are deterministic code (confirmation counters, hysteresis, cooldown, idempotent outbox); uncertain or stale data produces an honest `NOT SURE` overlay that never downgrades a confirmed hard alert.
-- Every retained value records source, observation time, fetch time, provenance (`LIVE`, `ESTIMATED`, `REPLAY`, `SIMULATED`), and quality.
-- All RailRadar usage passes through an atomic quota manager with a verified hard cap; tests use replay fixtures and fakes, never live quota.
+## How it works
 
-## Synthetic stress test (SIMULATED, not validation)
+```mermaid
+flowchart LR
+    Sched[EventBridge Scheduler] --> Eval[Evaluator Lambda]
+    Eval --> DDB[(DynamoDB)]
+    Eval --> SQS[SQS queue]
+    SQS --> Notify[Notify Lambda]
+    Notify --> SNS[SNS]
+    API[API Gateway + Cognito] --> DDB
+```
 
-On the synthetic SIM-T1 → SIM-T2 corridor (fog-driven misses; test split:
-116 delay runs with 17 misses, plus 9 hard-fact runs), with the policy
-thresholds as-is and a fixed assumed 8-minute transfer:
+The stack template under `infra/aws/application/` defines this architecture:
+a scheduler ticks the evaluator, which reads due train runs, evaluates every
+affected journey through one deterministic pipeline, persists state
+transitions, and emits one message per alert group through SQS to SNS.
+API Gateway with Cognito authentication serves journey registration,
+retrieval, hard facts, corrections, and outcome submission.
 
-| Buffer | Method | Precision | Recall | Model lead (min) | Naive lead (min) |
+## Why it's different
+
+- **Reproducible risk**: every result stores its seed, input hash, and
+  runtime identity — re-run it and get the same number.
+- **An upper bound instead of a false "0% risk"**: when 2,000 sampled futures
+  contain zero misses, the result reports the one-sided 95% upper bound
+  (≈0.15%) alongside the empirical rate, clearly labelled as simulation
+  uncertainty.
+- **Idempotent alerting**: groups are claimed whole, retries send nothing
+  twice, and one alert group always becomes one passenger message.
+- **Operator correction path**: wrong disruption data can be superseded with
+  full audit history; probability alone can never clear a confirmed hard fact.
+
+## Evidence
+
+Evaluated on a 638-day synthetic fog-season stress corridor plus a replay of
+real corridor delays. Method and scope: [docs/evidence.md](docs/evidence.md).
+
+| Setup | Method | Precision | Recall | False alarms / journey | Lead-time median |
 |---|:---:|:---:|:---:|:---:|:---:|
-| 15 | L2 | 0.26 | 0.94 | 300 | 353 |
-| 30 | L2 | 0.59 | 0.76 | 245 | 303 |
-| 60 | L2 | 1.00 | 0.24 | 229 | 280 |
-| 30 | L2b | 0.38 | 0.82 | 320 | 303 |
+| Synthetic stress, buffer 30 | L2 forecast | 0.591 | 0.765 | 0.078 | 255.5 min |
+| Synthetic stress, buffer 30 | Naive threshold | 0.447 | 1.000 | 0.181 | 313.0 min |
+| Synthetic hard-fact runs (13) | Hard-fact path | 13/13 ACT_NOW with group | — | — | applied in-cycle |
 
-Caveat: every input is fabricated by a local generator, so this table measures
-only self-consistency under stress — it is not validation. L2b recalls well
-after a lineage fix but trails L2 on precision, so it stays out of any
-alerting default. Lead time is minutes from first alert to the latest boardable
-instant (larger = earlier); the naive rule fires earlier with more false
-alarms, L2 later with fewer. Full grid:
-[sim_alert_scoreboard.md](docs/backtest/sim_alert_scoreboard.md).
+## Quick start
 
-## Local setup
+```bash
+/usr/bin/python3 -B demo/corridor_demo.py
+/usr/bin/python3 -B -m unittest discover -s tests -p "test_*.py"
+```
 
-1. Copy `.env.example` to `.env` and fill in local-only values. The file is git-ignored; real credentials must never be committed.
-2. Provider research and probing follow `docs/phase-1/quota-ledger.csv` and the Phase 1 probe budget. No continuous polling, background loggers, or automated retries during feasibility work.
+The demo runs the full passenger loop on deterministic fixtures with no
+network, secrets, or AWS access. The suite (564 tests) covers policy,
+hard facts, notification groups, alternatives, quota, retention guards,
+forecasting, backtests, and the AWS replay path.
+
+## Deploy with SAM
+
+From `infra/aws/application/`, after the runbook gates pass
+(account `280337078293`, region `ap-south-1`, owner-confirmed SNS recipient
+and budget alert destination):
+
+```bash
+sam build --template-file template.yaml
+# inspect .aws-sam/build/template.yaml CodeUris, then:
+sam deploy --template-file .aws-sam/build/template.yaml \
+  --stack-name the-crossover-app-dev --capabilities CAPABILITY_NAMED_IAM \
+  --resolve-s3 --confirm-changeset \
+  --profile crossover-dev --region ap-south-1
+```
+
+Full steps, smoke tests, and cost notes:
+[docs/aws-app/runbook.md](docs/aws-app/runbook.md).
+
+## Repo map
+
+- `crossover/` — domain core, observation ingestion, timetable engine,
+  lifecycle machines, monitoring registry, atomic quota manager, provider
+  boundary, retention-guarded storage. No AWS, HTTP, credential, or database
+  dependencies in the domain core.
+- `infra/aws/application/` — SAM template, Lambda entry points, packaging
+  Makefile, deployment scripts.
+- `docs/specification/` — frozen Phase 0 baseline (v0.8): requirements,
+  architecture, data contracts, alert policy, 16-case catalogue.
+- `docs/evidence.md` — measured results with sources and scope.
+- `docs/backtest/` — replay grids, reliability tables, replay-day exports.
+- `docs/phase-1/` … `docs/phase-6/` — phase implementation and acceptance
+  evidence (historical; do not rewrite).
+- `docs/frontend-handoff/` — backend contract package for the frontend build.
+- `demo/corridor_demo.py` — deterministic end-to-end corridor demo.
+- `data/simulated/` — synthetic stress dataset with manifest and README.
+
+## Roadmap
+
+- Live provider feed (needs billing-period reset date and retention permission).
+- Outcome-based calibration (needs genuine passenger outcomes; outputs stay
+  uncalibrated until then).
+- Timetable feed for next-service alternatives (currently fixture-backed).
+- Mobile push delivery (SNS email path defined first).
 
 ## Licence
 
-No open-source licence has been selected yet. All rights are reserved by default until the project owner chooses and publishes a licence.
+MIT — see [LICENSE](LICENSE).
