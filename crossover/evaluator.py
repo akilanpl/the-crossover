@@ -82,11 +82,17 @@ def estimate_from_stored(stored: dict | None, *, role: str,
         return DelayEstimate(usable=False,
                              reasons=(reason, "no_stored_observation"),
                              **base)
+    oid = str(stored.get("observation_id", ""))
+    if not oid:
+        # No lineage, no evaluation: an empty id would collapse the
+        # policy dedup and replay stale probabilities forever.
+        return DelayEstimate(usable=False,
+                             reasons=(reason, "empty_observation_id"),
+                             **base)
     mean, sigma = stored.get("delay_mean"), stored.get("delay_sigma")
     if not _finite(mean) or not _finite(sigma) or sigma < 0:
         return DelayEstimate(usable=False,
-                             observation_id=str(
-                                 stored.get("observation_id", "")),
+                             observation_id=oid,
                              reasons=(reason, "stored_delay_unusable"),
                              **base)
     from crossover.enums import DataConfidence, Provenance
@@ -103,7 +109,7 @@ def estimate_from_stored(stored: dict | None, *, role: str,
         usable=True, mean_minutes=float(mean),
         sigma_minutes=float(sigma), mean_provenance=provenance,
         confidence=confidence,
-        observation_id=str(stored.get("observation_id", "")), **base)
+        observation_id=oid, **base)
 
 
 def _instant(value):

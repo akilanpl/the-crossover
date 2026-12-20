@@ -70,6 +70,52 @@ class EvaluatorLoop(unittest.TestCase):
         self.assertEqual(len(sqs.sent), 1)
         self.assertIn("summary", sqs.sent[0])
 
+    def test_distinct_observations_advance_streak(self):
+        est1 = E.estimate_from_stored(
+            obs(55.0, 10.0, "o1"), role="TRAIN1", event="ARRIVAL",
+            reason="TRAIN1_ARRIVAL_DELAY_UNAVAILABLE")
+        est2 = E.estimate_from_stored(
+            obs(55.0, 10.0, "o2"), role="TRAIN1", event="ARRIVAL",
+            reason="TRAIN1_ARRIVAL_DELAY_UNAVAILABLE")
+        self.assertTrue(est1.usable and est2.usable)
+        self.assertNotEqual(est1.observation_id, est2.observation_id)
+        # Two successive confirming evaluations advance the streak and
+        # the second is not a dedup duplicate.
+        store, sqs = D.MemoryAppStore(), FakeSQS()
+        store.create_journey(journey(), {"registered": True})
+        first = run(store, {"R1": obs(55.0, 10.0, "o1"),
+                            "R2": obs(12.0, 5.0, "o2")}, sqs)
+        at2 = T0 + dt.timedelta(minutes=10)
+        by_run2 = {"R1": obs(55.0, 10.0, "o3"),
+                   "R2": obs(12.0, 5.0, "o4")}
+        for key in by_run2:
+            src = dt.datetime.fromisoformat(
+                by_run2[key]["source_observed_at"])
+            by_run2[key]["source_observed_at"] = (
+                src + dt.timedelta(minutes=5)).isoformat()
+            by_run2[key]["fetched_at"] = at2.isoformat()
+        second = E.run_evaluation(
+            "J1", store=store, observations=E.DictObservations(by_run2),
+            sqs=sqs, queue_url="q", now=at2)
+        self.assertTrue(first["ok"] and second["ok"])
+        self.assertFalse(second.get("duplicate", False))
+        self.assertEqual(second["new_groups"], 1)
+
+    def test_empty_observation_id_rejected(self):
+        bad = dict(obs(55.0, 10.0, "o1"))
+        bad["observation_id"] = ""
+        est = E.estimate_from_stored(
+            bad, role="TRAIN1", event="ARRIVAL",
+            reason="TRAIN1_ARRIVAL_DELAY_UNAVAILABLE")
+        self.assertFalse(est.usable)
+        self.assertIn("empty_observation_id", est.reasons)
+        missing = dict(obs(55.0, 10.0, "o1"))
+        del missing["observation_id"]
+        est2 = E.estimate_from_stored(
+            missing, role="TRAIN1", event="ARRIVAL",
+            reason="TRAIN1_ARRIVAL_DELAY_UNAVAILABLE")
+        self.assertFalse(est2.usable)
+
     def test_unusable_without_observations(self):
         store, sqs = D.MemoryAppStore(), FakeSQS()
         store.create_journey(journey(), {"registered": True})
